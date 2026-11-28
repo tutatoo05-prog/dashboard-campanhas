@@ -31,7 +31,7 @@ Configuradas em **Plesk → Node.js → Custom environment variables**:
 | `HOTMART_HOTTOK` | Autentica o webhook `/api/hotmart/webhook` (cadastrado em Hotmart → Ferramentas → Webhook) |
 | `DATABASE_URL` | Conexão Postgres (Supabase) — usar porta `5432` (direta), não `6543` (pooler), pois o processo é persistente |
 | `LIVE_FLAG_PATH` | Caminho absoluto do `live.on` no site principal (`.../httpdocs/public/produtos/essentials/live.on`). Ver seção "Live do Essentials" |
-| `LIVE_MAX_HOURS` | Teto de emergência da ligação manual em horas (padrão `6`). Não corta horário da agenda mais longo que isso |
+| `LIVE_MAX_HOURS` | Prazo padrão da ligação manual sem horário escolhido, em horas (padrão `6`) |
 | `ESSENTIALS_DATABASE_URL` | Conexão **só de leitura** do projeto Supabase "Dados Essentials" (usuário `dash_leitura`, Session pooler, porta `5432`). Sem ela a cópia de leads não inicia. Ver seção "Leads do site" |
 | `LEADS_SYNC_ENABLED` | `false` desliga a cópia automática de leads (padrão: ligada) |
 | `LEADS_SYNC_MINUTES` | De quantos em quantos minutos copiar os leads novos (padrão `10`) |
@@ -82,7 +82,7 @@ O dash liga/desliga a página da Live em `tuzinho.academy/produtos/essentials/` 
 - **Estado real** = o arquivo existe. É isso que a tela mostra.
 - **Estado desejado** (banco, tabelas `live_settings` e `live_log`) = ligada manualmente dentro do prazo **ou** dentro de uma janela da agenda semanal (fuso America/Sao_Paulo, calculado no Node).
 - O agendador (`liveScheduler.js`, junto do processo Node) confere a cada 30 s e na inicialização, e cria/apaga o arquivo quando real ≠ desejado.
-- Ligação manual sempre tem prazo (no máximo `LIVE_MAX_HOURS`, padrão 6 h, ou até o fim do horário da agenda em andamento, se for mais longo). Desligar no meio de uma janela da agenda pausa a agenda até o fim daquela janela.
+- Ligação manual sempre tem prazo: o horário escolhido (próxima ocorrência, até 24 h) ou, em branco, `LIVE_MAX_HOURS` (padrão 6 h). Desligar no meio de uma janela da agenda pausa a agenda até o fim daquela janela.
 - Se não conseguir escrever o arquivo, nada é gravado no banco e a tela mostra o erro.
 
 Antes de usar pela primeira vez:

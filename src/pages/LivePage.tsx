@@ -290,7 +290,7 @@ export default function LivePage() {
                 )}
                 <p className="w-full text-xs text-zinc-600">
                   {isOn
-                    ? `Máximo de ${status.maxHours} h a partir de agora.`
+                    ? 'Desabilita sozinha no próximo horário escolhido (hoje ou amanhã).'
                     : `Em branco: desabilita sozinha em ${status.maxHours} h (ou no fim do horário da agenda, se estiver dentro dele).`}
                 </p>
               </div>

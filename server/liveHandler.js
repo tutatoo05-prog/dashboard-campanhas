@@ -236,17 +236,8 @@ function toggleMutation(body, config) {
         }
       }
 
-      // Teto de emergência: no máximo maxHours a partir de agora — ou até o fim
-      // do horário da agenda em andamento, se ele for mais longo.
-      const scheduled = findActiveWindow(current.schedule, now)
-      const limit = scheduled && scheduled.endsAt > maxUntil ? scheduled.endsAt : maxUntil
-      if (until > limit) {
-        const error = new Error(
-          `O horário de desligar passa do limite de ${config.maxHours} h a partir de agora. Escolha um horário mais cedo.`,
-        )
-        error.code = 'INVALID'
-        throw error
-      }
+      // Com horário escolhido, vale o horário (sempre nas próximas 24 h).
+      // Em branco, desliga sozinha em maxHours.
 
       const alreadyOn = current.manualOn && current.manualUntil && current.manualUntil > now
       return {

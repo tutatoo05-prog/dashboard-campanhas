@@ -130,7 +130,7 @@ export function LiveQuick() {
                       </button>
                     )}
                   </span>
-                  <small>{ligada ? `Máximo de ${status.maxHours} h a partir de agora.` : `Em branco: desabilita sozinha em ${status.maxHours} h.`}</small>
+                  <small>{ligada ? 'Desabilita sozinha no próximo horário escolhido.' : `Em branco: desabilita sozinha em ${status.maxHours} h.`}</small>
                 </label>
               )}
 
