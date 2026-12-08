@@ -70,6 +70,10 @@ test('cargo usuario: lê a recuperação e só escreve a anotação', () => {
   const usuario = { cargo: 'usuario' }
   assert.equal(canAccessApi(usuario, 'GET', '/api/recuperacao'), true)
   assert.equal(canAccessApi(usuario, 'POST', '/api/recuperacao'), false)
+  assert.equal(canAccessApi(usuario, 'GET', '/api/purchases'), true)
+  assert.equal(canAccessApi(usuario, 'GET', '/api/eventos-hotmart?refresh=1'), true)
+  assert.equal(canAccessApi(usuario, 'POST', '/api/eventos-hotmart'), false)
+  assert.equal(canAccessApi(usuario, 'GET', '/api/registros'), false)
   assert.equal(canWriteAsUser('PUT', '/api/leads/notas'), true)
   assert.equal(canWriteAsUser('DELETE', '/api/leads/notas'), false)
   assert.equal(canWriteAsUser('PUT', '/api/leads'), false)

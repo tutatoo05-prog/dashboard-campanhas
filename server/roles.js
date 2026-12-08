@@ -7,13 +7,15 @@ export function isAdmin(user) {
   return user?.cargo === 'admin'
 }
 
-// Cargo "usuario" enxerga Leads e Recuperação. A leitura de compras fica liberada porque a tela de Leads
-// cruza os e-mails pra marcar quem virou aluno.
+// Cargo "usuario" enxerga Leads, Recuperação e Compras (só leitura). A tela de Compras também mostra os
+// eventos da Hotmart (reembolsos, cancelamentos), por isso a leitura deles fica liberada.
 export function canAccessApi(user, method, url) {
   if (isAdmin(user)) return true
   if (url.startsWith('/api/leads')) return true
-  if (url.startsWith('/api/recuperacao') && (method === 'GET' || method === 'HEAD')) return true
-  if (url.startsWith('/api/purchases') && (method === 'GET' || method === 'HEAD')) return true
+  const leitura = method === 'GET' || method === 'HEAD'
+  if (url.startsWith('/api/recuperacao') && leitura) return true
+  if (url.startsWith('/api/purchases') && leitura) return true
+  if (url.startsWith('/api/eventos-hotmart') && leitura) return true
   return false
 }
 
