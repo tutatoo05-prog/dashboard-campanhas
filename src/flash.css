@@ -627,8 +627,3 @@ kbd { background: var(--paper); border: 2px solid var(--line); color: var(--ink)
 .registros-filtro-limpar:hover { color: var(--ink); }
 @media (max-width: 640px) { .registros-filtro { flex: 1 1 8rem; } .registros-filtro .filter-select { max-width: none; width: 100%; } }
 
-/* Lista de registros em tela cheia: o cartão cobre a janela e a tabela usa toda a altura que sobra. */
-.lista-cheia, .lista-cheia:hover { transform: none; box-shadow: 0 0 0 100vmax rgba(5, 8, 14, 0.8); }
-.lista-cheia { position: fixed; inset: 0.75rem; z-index: 65; display: flex; flex-direction: column; margin: 0 !important; }
-.lista-cheia > .lista-cheia-corpo { flex: 1 1 auto; min-height: 0; max-height: none; }
-@media (max-width: 640px) { .lista-cheia { inset: 0; border-radius: 0; } }

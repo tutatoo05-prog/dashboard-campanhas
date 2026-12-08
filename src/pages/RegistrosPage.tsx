@@ -289,21 +289,8 @@ export default function RegistrosPage() {
     }
   }
 
-  // Lista em tela cheia: trava a rolagem da página por trás e sai com Esc.
+  // Lista inteira: a tabela cresce na própria página, com todas as linhas e sem a caixa de rolagem.
   const [listaCheia, setListaCheia] = useState(false)
-  useEffect(() => {
-    if (!listaCheia) return undefined
-    const overflowAntes = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const aoTeclar = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setListaCheia(false)
-    }
-    window.addEventListener('keydown', aoTeclar)
-    return () => {
-      document.body.style.overflow = overflowAntes
-      window.removeEventListener('keydown', aoTeclar)
-    }
-  }, [listaCheia])
 
   // Ao filtrar, leva a pessoa até o resultado; ao limpar, devolve ela para o quadro de abas.
   const abaAnterior = useRef('')
@@ -508,7 +495,7 @@ export default function RegistrosPage() {
             </section>
           )}
 
-          <section id="lista-registros" key={`lista-${selectedTab}`} className={`surface-card scroll-mt-32 overflow-hidden ${listaCheia ? 'lista-cheia' : selectedTab ? 'filtro-flash' : ''}`}>
+          <section id="lista-registros" key={`lista-${selectedTab}`} className={`surface-card scroll-mt-32 overflow-hidden ${selectedTab ? 'filtro-flash' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
                 <p className="section-label">Lista</p>
@@ -567,11 +554,11 @@ export default function RegistrosPage() {
                   type="button"
                   onClick={() => setListaCheia((atual) => !atual)}
                   aria-pressed={listaCheia}
-                  title={listaCheia ? 'Voltar ao tamanho normal (Esc)' : 'Abrir a lista em tela cheia'}
+                  title={listaCheia ? 'Voltar para a caixa com rolagem' : 'Mostrar a lista inteira, em altura cheia'}
                   className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
                 >
-                  <i className={`fa-solid ${listaCheia ? 'fa-compress' : 'fa-expand'} mr-1.5`} />
-                  {listaCheia ? 'Sair da tela cheia' : 'Tela cheia'}
+                  <i className={`fa-solid ${listaCheia ? 'fa-compress' : 'fa-arrows-up-down'} mr-1.5`} />
+                  {listaCheia ? 'Lista compacta' : 'Lista inteira'}
                 </button>
               </div>
             </div>
@@ -685,7 +672,7 @@ export default function RegistrosPage() {
               )}
             </div>
 
-            <div className={listaCheia ? 'lista-cheia-corpo overflow-auto' : 'overflow-auto md:max-h-[560px]'}>
+            <div className={listaCheia ? 'overflow-x-auto' : 'overflow-auto md:max-h-[560px]'}>
               <table className="data-table data-table-brief data-table-fit registros-tabela">
                 <colgroup>
                   <col style={{ width: '17%' }} />
