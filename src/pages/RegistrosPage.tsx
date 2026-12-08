@@ -289,6 +289,22 @@ export default function RegistrosPage() {
     }
   }
 
+  // Lista em tela cheia: trava a rolagem da página por trás e sai com Esc.
+  const [listaCheia, setListaCheia] = useState(false)
+  useEffect(() => {
+    if (!listaCheia) return undefined
+    const overflowAntes = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const aoTeclar = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setListaCheia(false)
+    }
+    window.addEventListener('keydown', aoTeclar)
+    return () => {
+      document.body.style.overflow = overflowAntes
+      window.removeEventListener('keydown', aoTeclar)
+    }
+  }, [listaCheia])
+
   // Ao filtrar, leva a pessoa até o resultado; ao limpar, devolve ela para o quadro de abas.
   const abaAnterior = useRef('')
   useEffect(() => {
@@ -314,15 +330,6 @@ export default function RegistrosPage() {
               quantos são, de onde cada lead veio e de qual campanha.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleRefresh}
-            disabled={refreshing || isLoading}
-            className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 disabled:opacity-50"
-          >
-            <i className={`fa-solid fa-rotate mr-1.5 ${refreshing ? 'fa-spin' : ''}`} />
-            Atualizar
-          </button>
         </div>
         {registrosQuery.data?.fetchedAt && (
           <p className="mt-3 text-[11px] text-zinc-600">
@@ -501,7 +508,7 @@ export default function RegistrosPage() {
             </section>
           )}
 
-          <section id="lista-registros" key={`lista-${selectedTab}`} className={`surface-card scroll-mt-32 overflow-hidden ${selectedTab ? 'filtro-flash' : ''}`}>
+          <section id="lista-registros" key={`lista-${selectedTab}`} className={`surface-card scroll-mt-32 overflow-hidden ${listaCheia ? 'lista-cheia' : selectedTab ? 'filtro-flash' : ''}`}>
             <div className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
                 <p className="section-label">Lista</p>
@@ -546,6 +553,25 @@ export default function RegistrosPage() {
                 >
                   <i className="fa-solid fa-download mr-1.5" />
                   CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  disabled={refreshing || isLoading}
+                  className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200 disabled:opacity-50"
+                >
+                  <i className={`fa-solid fa-rotate mr-1.5 ${refreshing ? 'fa-spin' : ''}`} />
+                  Atualizar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setListaCheia((atual) => !atual)}
+                  aria-pressed={listaCheia}
+                  title={listaCheia ? 'Voltar ao tamanho normal (Esc)' : 'Abrir a lista em tela cheia'}
+                  className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                >
+                  <i className={`fa-solid ${listaCheia ? 'fa-compress' : 'fa-expand'} mr-1.5`} />
+                  {listaCheia ? 'Sair da tela cheia' : 'Tela cheia'}
                 </button>
               </div>
             </div>
@@ -659,7 +685,7 @@ export default function RegistrosPage() {
               )}
             </div>
 
-            <div className="overflow-auto md:max-h-[560px]">
+            <div className={listaCheia ? 'lista-cheia-corpo overflow-auto' : 'overflow-auto md:max-h-[560px]'}>
               <table className="data-table data-table-brief data-table-fit registros-tabela">
                 <colgroup>
                   <col style={{ width: '17%' }} />
