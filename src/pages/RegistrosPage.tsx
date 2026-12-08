@@ -708,7 +708,7 @@ export default function RegistrosPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filtered.slice(0, visible).map((record, index) => (
+                  {(listaCheia ? filtered : filtered.slice(0, visible)).map((record, index) => (
                     <tr
                       key={`${tabKey(record)}-${index}`}
                       onClick={() => setSelected(record)}
@@ -772,7 +772,7 @@ export default function RegistrosPage() {
                 </tbody>
               </table>
             </div>
-            {filtered.length > visible && (
+            {!listaCheia && filtered.length > visible && (
               <div className="border-t border-zinc-800/60 p-3 text-center">
                 <button
                   type="button"
