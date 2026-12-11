@@ -6,6 +6,7 @@ import * as integracoes from './integracoes.js'
 import { carregarTemplate, enviarEmail, enviarWhatsapp, renderizar, v2Configurado } from './integracoes.js'
 import { nomeDoCurso, telefoneWhatsapp, whatsappValido } from './regras.js'
 import { normalizarEvento } from './hotmart.js'
+import { corrigirEmail, ErroCorrecao } from './corrigirEmail.js'
 import { rodarAgora } from './scheduler.js'
 import { configuracaoFaltando, verificarConexoes } from './verificacao.js'
 import { emailsDaPessoa, emailsDoTipo, painelEmails } from '../emails/painel.js'
@@ -60,6 +61,56 @@ function eventoParaApi(linha) {
 }
 
 /**
+ * Manda o e-mail de boas-vindas para quem já tem acesso. Com a API V2 vai um link NOVO para a pessoa criar a senha
+ * (o anterior, se ainda não usado, deixa de valer); sem ela, o e-mail antigo, onde a senha é o documento guardado na compra.
+ * Devolve [status, corpo] da resposta.
+ */
+async function enviarBoasVindas(env, email) {
+  if (v2Configurado(env)) {
+    const { rows } = await query(env, `select id, nome from acessos where lower(email) = $1 order by atualizado_em desc limit 1`, [email])
+    try {
+      // o link só vai por e-mail para a própria pessoa: nunca volta para esta resposta nem para o log
+      const html = await htmlBoasVindasComLink(env, integracoes, { nome: rows[0]?.nome ?? '', email, acessoId: rows[0]?.id })
+      await enviarEmail(env, { para: email, nomePara: rows[0]?.nome ?? '', assunto: ASSUNTO_BOAS_VINDAS, html })
+      return [200, { ok: true, comLink: true }]
+    } catch (erro) {
+      const naoExiste = /respondeu 404/.test(erro.message)
+      return [naoExiste ? 404 : 502, { error: naoExiste ? 'Essa pessoa não tem cadastro na plataforma (ainda não foi liberada).' : `Não consegui enviar o e-mail: ${erro.message}` }]
+    }
+  }
+  let nome = ''
+  let documento = ''
+  const { rows: acessos } = await query(
+    env,
+    `select nome, documento from acessos where lower(email) = $1 and coalesce(documento, '') <> '' order by atualizado_em desc limit 1`,
+    [email],
+  )
+  if (acessos[0]) {
+    nome = acessos[0].nome ?? ''
+    documento = acessos[0].documento ?? ''
+  } else {
+    const { rows: eventos } = await query(env, `select payload from hotmart_eventos where lower(email) = $1 order by recebido_em desc limit 20`, [email])
+    for (const linha of eventos) {
+      const venda = normalizarEvento(linha.payload)
+      if (venda.documento) {
+        nome = venda.nome
+        documento = venda.documento
+        break
+      }
+    }
+  }
+  if (!documento) return [404, { error: 'Não achei o CPF/documento desta pessoa (a senha do acesso). Use "Enviar acesso manual" na compra.' }]
+  try {
+    const modelo = await carregarTemplate('boas-vindas')
+    const html = renderizar(modelo, { nome, email, documento })
+    await enviarEmail(env, { para: email, nomePara: nome, assunto: ASSUNTO_BOAS_VINDAS, html })
+    return [200, { ok: true }]
+  } catch (erro) {
+    return [502, { error: `Não consegui enviar o e-mail: ${erro.message}` }]
+  }
+}
+
+/**
  * /api/acessos/* — painel da liberação de acesso (só admin, ver canAccessApi).
  *   GET  /api/acessos/resumo
  *   GET  /api/acessos/eventos?estado=&busca=&limite=
@@ -71,6 +122,7 @@ function eventoParaApi(linha) {
  *   POST /api/acessos/eventos/:id/reprocessar
  *   POST /api/acessos/eventos/:id/resolver-manual  (acesso criado na mão: tira a venda da lista de problemas)
  *   POST /api/acessos/reenviar-boas-vindas  { email }  (manda de novo o e-mail de login e senha)
+ *   POST /api/acessos/corrigir-email  { de, para }  (comprou com e-mail errado: troca na plataforma e no dash e manda o acesso)
  *   POST /api/acessos/eventos/:id/avisar-manual { senha, telefone? }  (acesso criado na mão: manda e-mail e WhatsApp com a senha)
  *   POST /api/acessos/lista/:id/bloqueio-feito   (marca "já inativei na plataforma")
  *   POST /api/acessos/lista/:id/reativacao-feita (marca "já reativei na plataforma")
@@ -222,55 +274,29 @@ export async function handleAcessosRequest(req, res, env, user) {
       return sendJson(res, 200, resultado)
     }
 
-    // Reenvio do e-mail de boas-vindas para quem já tem acesso. Com a API V2 vai um link NOVO para a pessoa criar a senha
-    // (o anterior, se ainda não usado, deixa de valer); sem ela, o e-mail antigo, onde a senha é o documento guardado na compra.
     if (req.method === 'POST' && caminho === '/api/acessos/reenviar-boas-vindas') {
       if (!isAdmin(user)) return sendJson(res, 403, { error: 'Só admin.' })
       const corpo = JSON.parse((await readRequestBody(req)) || '{}')
       const email = String(corpo.email ?? '').trim().toLowerCase()
       if (!email) return sendJson(res, 400, { error: 'Informe o e-mail da pessoa.' })
-      if (v2Configurado(env)) {
-        const { rows } = await query(env, `select id, nome from acessos where lower(email) = $1 order by atualizado_em desc limit 1`, [email])
-        try {
-          // o link só vai por e-mail para a própria pessoa: nunca volta para esta resposta nem para o log
-          const html = await htmlBoasVindasComLink(env, integracoes, { nome: rows[0]?.nome ?? '', email, acessoId: rows[0]?.id })
-          await enviarEmail(env, { para: email, nomePara: rows[0]?.nome ?? '', assunto: ASSUNTO_BOAS_VINDAS, html })
-          return sendJson(res, 200, { ok: true, comLink: true })
-        } catch (erro) {
-          const naoExiste = /respondeu 404/.test(erro.message)
-          return sendJson(res, naoExiste ? 404 : 502, { error: naoExiste ? 'Essa pessoa não tem cadastro na plataforma (ainda não foi liberada).' : `Não consegui enviar o e-mail: ${erro.message}` })
-        }
-      }
-      let nome = ''
-      let documento = ''
-      const { rows: acessos } = await query(
-        env,
-        `select nome, documento from acessos where lower(email) = $1 and coalesce(documento, '') <> '' order by atualizado_em desc limit 1`,
-        [email],
-      )
-      if (acessos[0]) {
-        nome = acessos[0].nome ?? ''
-        documento = acessos[0].documento ?? ''
-      } else {
-        const { rows: eventos } = await query(env, `select payload from hotmart_eventos where lower(email) = $1 order by recebido_em desc limit 20`, [email])
-        for (const linha of eventos) {
-          const venda = normalizarEvento(linha.payload)
-          if (venda.documento) {
-            nome = venda.nome
-            documento = venda.documento
-            break
-          }
-        }
-      }
-      if (!documento) return sendJson(res, 404, { error: 'Não achei o CPF/documento desta pessoa (a senha do acesso). Use "Enviar acesso manual" na compra.' })
+      return sendJson(res, ...(await enviarBoasVindas(env, email)))
+    }
+
+    // Aluno que comprou com o e-mail errado: troca o login na plataforma e o e-mail no dash, e manda o acesso para o certo.
+    if (req.method === 'POST' && caminho === '/api/acessos/corrigir-email') {
+      if (!isAdmin(user)) return sendJson(res, 403, { error: 'Só admin.' })
+      const corpo = JSON.parse((await readRequestBody(req)) || '{}')
+      let troca
       try {
-        const modelo = await carregarTemplate('boas-vindas')
-        const html = renderizar(modelo, { nome, email, documento })
-        await enviarEmail(env, { para: email, nomePara: nome, assunto: ASSUNTO_BOAS_VINDAS, html })
-        return sendJson(res, 200, { ok: true })
+        troca = await corrigirEmail(env, { de: corpo.de, para: corpo.para, por: user?.email ?? null })
       } catch (erro) {
-        return sendJson(res, 502, { error: `Não consegui enviar o e-mail: ${erro.message}` })
+        if (erro instanceof ErroCorrecao) return sendJson(res, erro.status, { error: erro.message })
+        return sendJson(res, 502, { error: `Não consegui corrigir: ${erro.message}` })
       }
+      // sem cadastro na plataforma não há o que mandar (a liberação ainda não aconteceu)
+      if (troca.plataforma === 'sem_cadastro') return sendJson(res, 200, { ...troca, envio: { ok: false, erro: 'Essa pessoa ainda não tem cadastro na plataforma: nada foi enviado.' } })
+      const [status, envio] = await enviarBoasVindas(env, troca.para)
+      return sendJson(res, 200, { ...troca, envio: status === 200 ? { ok: true } : { ok: false, erro: envio.error } })
     }
 
     const resolverManual = /^\/api\/acessos\/eventos\/(\d+)\/resolver-manual$/.exec(caminho)

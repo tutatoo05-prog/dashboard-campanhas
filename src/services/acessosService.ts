@@ -119,6 +119,19 @@ export const avisarAcessoManual = (id: number, senha: string, telefone: string) 
 export const reenviarBoasVindas = (email: string) =>
   pedir<{ ok: true }>('/api/acessos/reenviar-boas-vindas', { method: 'POST', body: JSON.stringify({ email }) })
 
+export interface CorrecaoEmail {
+  de: string
+  para: string
+  /** trocado = o login mudou agora · ja_estava = a plataforma já tinha o e-mail certo · sem_cadastro · manual = sem API V2 */
+  plataforma: 'trocado' | 'ja_estava' | 'sem_cadastro' | 'manual'
+  atualizados: Record<string, number>
+  envio: { ok: boolean; erro?: string }
+}
+
+/** Comprou com o e-mail errado: troca o login na plataforma e o e-mail no dash, e manda o acesso para o e-mail certo. */
+export const corrigirEmail = (de: string, para: string) =>
+  pedir<CorrecaoEmail>('/api/acessos/corrigir-email', { method: 'POST', body: JSON.stringify({ de, para }) })
+
 export const marcarReativacaoFeita =(id: number) => pedir<{ ok: true }>(`/api/acessos/lista/${id}/reativacao-feita`, { method: 'POST' })
 
 export const marcarBloqueioFeito = (id: number) => pedir<{ ok: true }>(`/api/acessos/lista/${id}/bloqueio-feito`, { method: 'POST' })

@@ -294,6 +294,9 @@ export async function processarEvento(motor, evento) {
   const { env, repo } = motor
   const modo = modoAcesso(env)
   const venda = normalizarEvento(evento.payload)
+  // Aluno que comprou com o e-mail errado e foi corrigido no dash: as próximas cobranças seguem no e-mail certo.
+  const corrigido = repo.emailCorrigido ? await repo.emailCorrigido(venda.email).catch(() => null) : null
+  if (corrigido) venda.email = corrigido
   const passos = { ...(evento.passos ?? {}) }
   const simulado = modo !== 'ativo'
 

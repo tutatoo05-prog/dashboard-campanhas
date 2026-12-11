@@ -474,3 +474,15 @@ create table if not exists video_retencao (
 );
 create index if not exists video_retencao_curva on video_retencao (video, versao, segundo);
 create index if not exists video_retencao_atualizado on video_retencao (atualizado_em);
+
+-- ───────────────────────────────────────────────────────────────────────────────
+-- Aluno que comprou com o e-mail errado e foi corrigido no dash (Registro > Corrigir e-mail).
+-- As próximas cobranças da Hotmart chegam com o e-mail "de" e o motor troca para "para".
+-- O servidor cria sozinho (server/acesso/corrigirEmail.js); o bloco está aqui só como registro.
+-- ───────────────────────────────────────────────────────────────────────────────
+create table if not exists emails_corrigidos (
+  de text primary key,
+  para text not null,
+  por text,
+  em timestamptz not null default now()
+);

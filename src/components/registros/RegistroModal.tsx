@@ -6,7 +6,7 @@ import type { Purchase } from '@/types'
 import { STATUS_ROTULO, type CategoriaEvento, type Passagem, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import { formatCurrency } from '@/lib/format.ts'
 import { whatsappLink } from '@/lib/buyerLeads.ts'
-import { fetchEmailsDaPessoa, reenviarBoasVindas, type EmailItem } from '@/services/acessosService.ts'
+import { corrigirEmail, fetchEmailsDaPessoa, reenviarBoasVindas, type CorrecaoEmail, type EmailItem } from '@/services/acessosService.ts'
 
 interface RegistroModalProps {
   record: RegistroAgrupado
@@ -187,6 +187,27 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   )
 }
 
+const PLATAFORMA_ROTULO: Record<CorrecaoEmail['plataforma'], string> = {
+  trocado: 'Login trocado na plataforma ✅',
+  ja_estava: 'A plataforma já estava com o e-mail certo ✅',
+  sem_cadastro: 'Essa pessoa ainda não tem cadastro na plataforma (nada a trocar lá).',
+  manual: '⚠️ API da plataforma não configurada: troque o e-mail na plataforma na mão.',
+}
+
+function ResultadoCorrecao({ resultado }: { resultado: CorrecaoEmail }) {
+  const total = Object.values(resultado.atualizados).reduce((soma, n) => soma + n, 0)
+  return (
+    <div className="sale-note mt-2">
+      <p>E-mail corrigido para <b>{resultado.para}</b>.</p>
+      <p>{PLATAFORMA_ROTULO[resultado.plataforma]}</p>
+      <p>Dash: {total} {total === 1 ? 'registro atualizado' : 'registros atualizados'}. Feche e abra a lista para ver o e-mail novo.</p>
+      <p style={resultado.envio.ok ? undefined : { color: '#fca5a5' }}>
+        {resultado.envio.ok ? `Acesso enviado para ${resultado.para} ✅` : `E-mail de acesso não enviado: ${resultado.envio.erro ?? 'erro'}`}
+      </p>
+    </div>
+  )
+}
+
 /** Janela com tudo de um registro das planilhas (abre ao clicar numa pessoa da lista). */
 export function RegistroModal({ record, purchases, onClose, closeLabel = 'Fechar', onApagar }: RegistroModalProps) {
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -198,6 +219,8 @@ export function RegistroModal({ record, purchases, onClose, closeLabel = 'Fechar
   const emailsQuery = useQuery({ queryKey: ['acessos', 'emails', 'pessoa', email], queryFn: () => fetchEmailsDaPessoa(email), enabled: Boolean(email), retry: false, staleTime: 60_000 })
   const emailsEnviados = emailsQuery.data ?? []
   const reenviar = useMutation({ mutationFn: () => reenviarBoasVindas(email) })
+  const [emailNovo, setEmailNovo] = useState<string | null>(null)
+  const corrigir = useMutation({ mutationFn: (para: string) => corrigirEmail(email, para) })
   const bought = purchases
     ? purchases.filter(
         (purchase) =>
@@ -322,6 +345,44 @@ export function RegistroModal({ record, purchases, onClose, closeLabel = 'Fechar
               </button>
               {reenviar.isSuccess && <p className="sale-note">E-mail de acesso reenviado para {email} ✅</p>}
               {reenviar.isError && <p className="sale-note" style={{ color: '#fca5a5' }}>{(reenviar.error as Error).message}</p>}
+
+              {!corrigir.isSuccess && emailNovo === null && (
+                <button type="button" className="sale-chip-btn mt-2" onClick={() => setEmailNovo('')}>
+                  <i className="fa-solid fa-pen" aria-hidden="true" />
+                  Corrigir e-mail (comprou com o errado)
+                </button>
+              )}
+              {!corrigir.isSuccess && emailNovo !== null && (
+                <form
+                  className="mt-2 flex flex-wrap items-center gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    const para = emailNovo.trim().toLowerCase()
+                    if (!para) return
+                    const aviso = `Trocar o e-mail desta pessoa?\n\nDe: ${email}\nPara: ${para}\n\nO login na plataforma muda para o e-mail novo, o dash passa a usar ele (e as próximas cobranças da Hotmart também), e vai um link para criar a senha no e-mail novo.`
+                    if (window.confirm(aviso)) corrigir.mutate(para)
+                  }}
+                >
+                  <input
+                    type="email"
+                    className="filter-select"
+                    placeholder="E-mail certo"
+                    value={emailNovo}
+                    onChange={(event) => setEmailNovo(event.target.value)}
+                    autoFocus
+                    required
+                  />
+                  <button type="submit" className="sale-chip-btn" disabled={corrigir.isPending}>
+                    <i className="fa-solid fa-check" aria-hidden="true" />
+                    {corrigir.isPending ? 'Corrigindo...' : 'Corrigir e enviar acesso'}
+                  </button>
+                  <button type="button" className="sale-chip-btn" disabled={corrigir.isPending} onClick={() => setEmailNovo(null)}>
+                    Cancelar
+                  </button>
+                </form>
+              )}
+              {corrigir.isError && <p className="sale-note" style={{ color: '#fca5a5' }}>{(corrigir.error as Error).message}</p>}
+              {corrigir.isSuccess && <ResultadoCorrecao resultado={corrigir.data} />}
             </div>
           )}
         </section>

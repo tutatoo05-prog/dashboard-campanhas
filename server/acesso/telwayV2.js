@@ -128,6 +128,22 @@ export function enderecoPublicoDoLink(env, bruto) {
   return `${origem.origin}${u.pathname}${u.search}`
 }
 
+/** Aluno com este e-mail exato na plataforma, ou null. Devolve só o que o dash usa (id, nome, e-mail). */
+export async function buscarAlunoPorEmail(env, { email }, fetchImpl = fetch) {
+  const r = await chamar(env, 'GET', `/alunos?email=${encodeURIComponent(email)}`, undefined, fetchImpl)
+  if (!r.ok) throw falhar('alunos', r)
+  const alvo = String(email).trim().toLowerCase()
+  const aluno = (r.json?.data ?? []).find((a) => String(a?.email ?? '').trim().toLowerCase() === alvo)
+  return aluno ? { id: Number(aluno.id), nome: aluno.nome ?? '', email: aluno.email } : null
+}
+
+/** Troca o e-mail (login) do aluno na plataforma. A plataforma recusa (422) e-mail que já é de outro aluno. */
+export async function trocarEmailAluno(env, { alunoId, email }, fetchImpl = fetch) {
+  const r = await chamar(env, 'PATCH', `/alunos/${encodeURIComponent(alunoId)}`, { email }, fetchImpl)
+  if (!r.ok) throw falhar('alunos (trocar e-mail)', r)
+  return { status: r.status }
+}
+
 /** Disponibilidade da API (usa a mesma chave). */
 export async function saudeV2(env, fetchImpl = fetch) {
   const r = await chamar(env, 'GET', '/health', undefined, fetchImpl)

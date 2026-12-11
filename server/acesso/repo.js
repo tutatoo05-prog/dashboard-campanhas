@@ -2,6 +2,7 @@ import { query } from '../db.js'
 import { insertBatch, toPurchase } from '../salesSync.js'
 import { normalizarEvento } from './hotmart.js'
 import { nomeDoCurso } from './regras.js'
+import { emailCorrigido } from './corrigirEmail.js'
 
 /**
  * Acesso ao banco do dash para a liberação de acesso. Mantido separado do motor para o motor ser
@@ -158,6 +159,10 @@ export function criarRepo(env) {
         [email, curso, nome, telefone, assinante, atrasoDesde, bloquearEm],
       )
       return { acessoId: Number(criado.rows[0].id), bloquearEm, criado: true }
+    },
+
+    emailCorrigido(email) {
+      return emailCorrigido(email, (texto, params) => query(env, texto, params))
     },
 
     async registrarCompra(linha) {
