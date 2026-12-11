@@ -15,6 +15,9 @@ const EVENTOS_IGNORADOS_SEM_GRAVAR = new Set([])
 export async function inserirEvento(env, payload, { estadoInicial = 'novo' } = {}) {
   const venda = normalizarEvento(payload)
   if (EVENTOS_IGNORADOS_SEM_GRAVAR.has(venda.evento)) return { id: null, novo: false }
+  // e-mail corrigido no dash: a coluna já entra com o certo (o payload fica como a Hotmart mandou)
+  const corrigido = await emailCorrigido(venda.email, (texto, params) => query(env, texto, params)).catch(() => null)
+  if (corrigido) venda.email = corrigido
   const inserido = await query(
     env,
     `insert into hotmart_eventos (event_id, evento, transacao, email, nome, curso, payload, estado)

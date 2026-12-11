@@ -19,6 +19,10 @@ async function garantirTabela(consultar) {
     por text,
     em timestamptz not null default now()
   )`)
+  // resultado do envio do link para o e-mail certo (a Brevo não deixa rastro no dash)
+  await consultar('alter table emails_corrigidos add column if not exists envio_ok boolean')
+  await consultar('alter table emails_corrigidos add column if not exists envio_erro text')
+  await consultar('alter table emails_corrigidos add column if not exists envio_em timestamptz')
   tabelaPronta = true
 }
 
@@ -29,6 +33,12 @@ export async function emailCorrigido(email, consultar) {
   await garantirTabela(consultar)
   const { rows } = await consultar('select para from emails_corrigidos where de = $1', [de])
   return rows[0]?.para ?? null
+}
+
+/** Guarda se o e-mail de acesso saiu para o e-mail certo depois da correção. */
+export async function registrarEnvio(env, { de, ok, erro = null }, consultar = (texto, params) => query(env, texto, params)) {
+  await garantirTabela(consultar)
+  await consultar('update emails_corrigidos set envio_ok = $2, envio_erro = $3, envio_em = now() where de = $1', [normalizarEmail(de), ok, erro])
 }
 
 export class ErroCorrecao extends Error {
@@ -91,7 +101,7 @@ export async function corrigirEmail(env, { de: deBruto, para: paraBruto, por = n
   await consultar('delete from emails_corrigidos where de = $1', [para])
   await consultar(
     `insert into emails_corrigidos (de, para, por) values ($1, $2, $3)
-     on conflict (de) do update set para = excluded.para, por = excluded.por, em = now()`,
+     on conflict (de) do update set para = excluded.para, por = excluded.por, em = now(), envio_ok = null, envio_erro = null, envio_em = null`,
     [de, para, por],
   )
   return { de, para, plataforma, atualizados }

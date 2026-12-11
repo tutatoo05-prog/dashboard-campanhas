@@ -346,7 +346,8 @@ export function eventoDoPayload(linha) {
   const compra = data.purchase ?? {}
   const comprador = data.buyer ?? {}
   const origem = compra.origin ?? {}
-  const email = txt(comprador.email || data.buyer_email || linha?.email)
+  // A coluna vem primeiro: ela guarda o e-mail corrigido no dash (aluno que comprou com o e-mail errado); o payload fica como chegou.
+  const email = txt(linha?.email || comprador.email || data.buyer_email)
   if (TEST_EMAIL.test(email)) return null
   const evento = normalizeEvent({
     id_evento: txt(linha?.event_id || payload.id),

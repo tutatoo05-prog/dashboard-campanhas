@@ -6,7 +6,7 @@ import * as integracoes from './integracoes.js'
 import { carregarTemplate, enviarEmail, enviarWhatsapp, renderizar, v2Configurado } from './integracoes.js'
 import { nomeDoCurso, telefoneWhatsapp, whatsappValido } from './regras.js'
 import { normalizarEvento } from './hotmart.js'
-import { corrigirEmail, ErroCorrecao } from './corrigirEmail.js'
+import { corrigirEmail, ErroCorrecao, registrarEnvio } from './corrigirEmail.js'
 import { rodarAgora } from './scheduler.js'
 import { configuracaoFaltando, verificarConexoes } from './verificacao.js'
 import { emailsDaPessoa, emailsDoTipo, painelEmails } from '../emails/painel.js'
@@ -294,9 +294,15 @@ export async function handleAcessosRequest(req, res, env, user) {
         return sendJson(res, 502, { error: `Não consegui corrigir: ${erro.message}` })
       }
       // sem cadastro na plataforma não há o que mandar (a liberação ainda não aconteceu)
-      if (troca.plataforma === 'sem_cadastro') return sendJson(res, 200, { ...troca, envio: { ok: false, erro: 'Essa pessoa ainda não tem cadastro na plataforma: nada foi enviado.' } })
-      const [status, envio] = await enviarBoasVindas(env, troca.para)
-      return sendJson(res, 200, { ...troca, envio: status === 200 ? { ok: true } : { ok: false, erro: envio.error } })
+      let envio
+      if (troca.plataforma === 'sem_cadastro') {
+        envio = { ok: false, erro: 'Essa pessoa ainda não tem cadastro na plataforma: nada foi enviado.' }
+      } else {
+        const [status, corpoEnvio] = await enviarBoasVindas(env, troca.para)
+        envio = status === 200 ? { ok: true } : { ok: false, erro: corpoEnvio.error }
+      }
+      await registrarEnvio(env, { de: troca.de, ok: envio.ok, erro: envio.erro ?? null }).catch(() => {})
+      return sendJson(res, 200, { ...troca, envio })
     }
 
     const resolverManual = /^\/api\/acessos\/eventos\/(\d+)\/resolver-manual$/.exec(caminho)
