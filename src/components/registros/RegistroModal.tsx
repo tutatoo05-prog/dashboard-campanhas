@@ -265,6 +265,13 @@ export function RegistroModal({ record, purchases, onClose, closeLabel = 'Fechar
                     <i className="fa-solid fa-envelope" aria-hidden="true" />
                     Escrever
                   </a>
+                  {/* só admin: a lista de e-mails da pessoa só carrega para admin */}
+                  {emailsQuery.isSuccess && (
+                    <button type="button" className="sale-chip-btn" onClick={() => setCorrigindo(true)} title="Comprou com o e-mail errado: trocar na plataforma e no dash">
+                      <i className="fa-solid fa-gear" aria-hidden="true" />
+                      Corrigir
+                    </button>
+                  )}
                 </span>
               )}
             </Field>
@@ -284,6 +291,8 @@ export function RegistroModal({ record, purchases, onClose, closeLabel = 'Fechar
             </Field>
           </div>
         </section>
+
+        {corrigindo && <CorrigirEmailDialog emailAtual={email} nome={record.nome} onClose={() => setCorrigindo(false)} />}
 
         <section className="sale-section">
           <p className="sale-section-title">De onde veio</p>
@@ -325,11 +334,6 @@ export function RegistroModal({ record, purchases, onClose, closeLabel = 'Fechar
               {reenviar.isSuccess && <p className="sale-note">E-mail de acesso reenviado para {email} ✅</p>}
               {reenviar.isError && <p className="sale-note" style={{ color: '#fca5a5' }}>{(reenviar.error as Error).message}</p>}
 
-              <button type="button" className="sale-chip-btn mt-2" onClick={() => setCorrigindo(true)}>
-                <i className="fa-solid fa-pen" aria-hidden="true" />
-                Corrigir e-mail (comprou com o errado)
-              </button>
-              {corrigindo && <CorrigirEmailDialog emailAtual={email} nome={record.nome} onClose={() => setCorrigindo(false)} />}
             </div>
           )}
         </section>
