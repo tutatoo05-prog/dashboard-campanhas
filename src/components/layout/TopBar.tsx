@@ -17,12 +17,24 @@ const TITLES: Record<string, string> = {
   '/usuarios': 'Usuários',
   '/seguranca': 'Segurança',
   '/monitoramento': 'Monitoramento',
+  '/clube': 'Clube',
+  '/perfil': 'Meu perfil',
+}
+
+/** Telas com subpáginas: o título vem do começo do endereço (ex.: /config/usuarios, /loja/pedidos). */
+const PREFIXOS: [string, string][] = [
+  ['/config', 'Configurações'],
+  ['/loja', 'Loja'],
+]
+
+function tituloDe(pathname: string): string {
+  return TITLES[pathname] ?? PREFIXOS.find(([prefixo]) => pathname.startsWith(prefixo))?.[1] ?? 'Academy Labs'
 }
 
 export default function TopBar() {
   const location = useLocation()
   const toggleSidebar = useUiStore((state) => state.toggleSidebar)
-  const title = TITLES[location.pathname] ?? 'Dashboard'
+  const title = tituloDe(location.pathname)
 
   return (
     <header className="topbar flex h-16 shrink-0 items-center justify-between gap-3 px-4 sm:px-6">

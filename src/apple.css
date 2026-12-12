@@ -419,7 +419,9 @@ table tbody tr { border-bottom-style: solid; border-color: var(--line); }
 .fx-mi:hover .app-ico { transform: scale(1.06); }
 .fx-mi:active .app-ico { transform: scale(0.94); }
 .fx-sub .app-ico { --tam: 24px; }
-.cfg-side a { display: flex; align-items: center; gap: 10px; }
+.cfg-side a { display: flex; align-items: center; gap: 10px; border-width: 1px; border-radius: 10px; font-weight: 600; transition: background 0.18s var(--ease); }
+.cfg-side a:hover { background: var(--fill); }
+.cfg-side a.cfg-on { background: var(--sel); border-color: transparent; box-shadow: none; }
 
 /* ───── Topo ───── */
 .topbar,
@@ -490,11 +492,6 @@ table tbody tr { border-bottom-style: solid; border-color: var(--line); }
 :root[data-theme='dark'] .auth-screen { background: var(--paper); background-image: none; }
 /* Login: os adesivos e os bichos pichados continuam, em volta do cartão de vidro. */
 .auth-sticker { opacity: 0.9; }
-.auth-glow { position: absolute; width: 46vw; height: 46vw; border-radius: 50%; filter: blur(90px); opacity: 0.35; pointer-events: none; }
-.auth-glow-a { left: -12vw; top: -14vw; background: #ff9500; animation: brilho 14s var(--ease) infinite alternate; }
-.auth-glow-b { right: -14vw; bottom: -16vw; background: #5e5ce6; animation: brilho 18s var(--ease) infinite alternate-reverse; }
-:root[data-theme='dark'] .auth-glow { opacity: 0.22; }
-@keyframes brilho { to { transform: translate(4vw, 3vw) scale(1.1); } }
 .auth-card { -webkit-backdrop-filter: saturate(180%) blur(30px); backdrop-filter: saturate(180%) blur(30px); background: color-mix(in srgb, var(--card) 82%, transparent); }
 .auth-title { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.03em; }
 .auth-rotator > span { color: var(--o-text); -webkit-text-fill-color: var(--o-text); }

@@ -295,7 +295,7 @@ table tbody tr { border-bottom-style: dashed; }
   display: inline-block; margin-top: 4px; background: var(--r); color: #fff; font-size: 0.62rem; font-weight: 800; letter-spacing: 0.3em; padding: 2px 9px 2px 11px;
   clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 50%, 100% 100%, 0 100%, 7px 50%);
 }
-.fx-brand .tatu-brand { filter: drop-shadow(var(--elev-1)); flex: none; }
+.fx-brand .tatu-brand { flex: none; }
 .fx-close { margin-left: auto; width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 10px; background: var(--white); }
 .fx-nav { display: grid; gap: 2px; flex: 1; align-content: start; }
 .fx-sec { font-size: 0.6rem; font-weight: 900; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; margin: 10px 4px 4px; }

@@ -477,7 +477,7 @@ export default function LojaPage() {
                   to={v.to}
                   end
                   aria-current={ativo ? 'step' : undefined}
-                  className={`flex items-center gap-2 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-colors ${ativo ? 'border-amber-400 bg-amber-400/15 text-amber-200' : 'border-[var(--line)] text-zinc-400 hover:text-zinc-100'}`}
+                  className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors ${ativo ? 'border-amber-400 bg-amber-400/15 text-amber-200' : 'border-[var(--line)] text-zinc-400 hover:text-zinc-100'}`}
                 >
                   <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${ativo ? 'bg-amber-400 text-black' : 'border border-white/25'}`}>{i + 1}</span>
                   {v.rotulo}
