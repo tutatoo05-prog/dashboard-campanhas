@@ -6,7 +6,6 @@ import { confirmar } from '@/components/ui/ConfirmDialog.tsx'
 import { useAuthStore } from '@/store/authStore.ts'
 import { isAdmin } from '@/lib/roles.ts'
 import { fetchPurchases } from '@/services/purchaseService.ts'
-import { RegistrosGroupModal, type RegistroGroupKind } from '@/components/registros/RegistrosGroupModal.tsx'
 import { RegistroModal } from '@/components/registros/RegistroModal.tsx'
 import { RegistrosMapa } from '@/components/registros/RegistrosMapa.tsx'
 import { formatCurrency, formatNumber, formatPercent } from '@/lib/format.ts'
@@ -14,7 +13,7 @@ import { ExportCsvModal } from '@/components/registros/ExportCsvModal.tsx'
 import { agruparRegistros, apareceTexto, campanhaDe, STATUS_ROTULO, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import type { RegistroTab } from '@/types'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
-import { ExplorarRegistros } from '@/components/registros/ExplorarRegistros.tsx'
+import { ExplorarRegistros, type InicioExplorar } from '@/components/registros/ExplorarRegistros.tsx'
 import { useSearchParams } from 'react-router-dom'
 import { FiltroRegras } from '@/components/filtros/FiltroRegras.tsx'
 import { aplicarRegras, regraCompleta, type Regra } from '@/lib/filtros.ts'
@@ -125,16 +124,13 @@ export default function RegistrosPage() {
   const queryClient = useQueryClient()
   const admin = isAdmin(useAuthStore((state) => state.user))
   const [selectedTab, setSelectedTab] = useState('')
-  const [group, setGroup] = useState<{ kind: RegistroGroupKind; label: string } | null>(null)
   const [selected, setSelected] = useState<RegistroAgrupado | null>(null)
-  const [exportOpen, setExportOpen] = useState(false)
+  /** CSV de pessoas (com escolha de colunas): serve à lista e ao Modo avançado. */
+  const [exportar, setExportar] = useState<{ pessoas: RegistroAgrupado[]; nome: string } | null>(null)
   const [search, setSearch] = useState('')
-  const [fOrigem, setFOrigem] = useState('')
-  const [fCampanha, setFCampanha] = useState('')
-  const [fSituacao, setFSituacao] = useState('')
   const [fPeriodo, setFPeriodo] = useState<'' | 'hoje' | '7d' | '30d'>('')
   const [soNovos, setSoNovos] = useState(false)
-  /** Filtros por regra ("é" / "não é" / contém...), além dos seletores rápidos. */
+  /** Filtros por regra: origem, campanha, situação, produto... com "é" / "não é" / contém. */
   const [regras, setRegras] = useState<Regra[]>([])
   const [visible, setVisible] = useState(PAGE_SIZE)
   const [refreshing, setRefreshing] = useState(false)
@@ -186,7 +182,6 @@ export default function RegistrosPage() {
     try {
       await apagarRegistro(contatos)
       setSelected(null)
-      setGroup(null)
       await queryClient.invalidateQueries({ queryKey: ['registros'] })
     } catch (erro) {
       await confirmar({ titulo: 'Não consegui apagar', texto: erro instanceof Error ? erro.message : 'Tente de novo.', confirmar: 'Ok', cancelar: 'Fechar' })
@@ -233,27 +228,19 @@ export default function RegistrosPage() {
     return aplicarRegras(grouped, regras)
       .filter((record) => {
         if (term && !record.nome.toLowerCase().includes(term) && ![record.email, record.telefone, record.campanha, record.criativo].some((value) => value?.toLowerCase().includes(term))) return false
-        if (fOrigem && (record.canal || 'Sem rastreamento') !== fOrigem) return false
-        if (fCampanha && campanhaDe(record) !== fCampanha) return false
-        if (fSituacao && record.status !== fSituacao) return false
         if (desde && !(record.data && new Date(record.data).getTime() >= desde)) return false
         if (soNovos && !ehNovo(record, agora)) return false
         return true
       })
       .sort((a, b) => (b.data || '').localeCompare(a.data || ''))
-  }, [grouped, regras, search, fOrigem, fCampanha, fSituacao, fPeriodo, soNovos, agora])
+  }, [grouped, regras, search, fPeriodo, soNovos, agora])
 
   const totalRecords = records.length
   const rowsInScope = useMemo(() => grouped.reduce((soma, person) => soma + person.historico.length, 0), [grouped])
   const totalUnique = people.length
   const failedTabs = tabs.filter((tab) => tab.error)
   const selectedInfo = tabs.find((tab) => tabKey(tab) === selectedTab)
-  const filtersActive = Boolean(selectedTab || search || fOrigem || fCampanha || fSituacao || fPeriodo || soNovos || regras.some(regraCompleta))
-
-  const groupMerged = useMemo(() => {
-    if (!group) return []
-    return grouped.filter((person) => (group.kind === 'origem' ? (person.canal || 'Sem rastreamento') === group.label : campanhaDe(person) === group.label))
-  }, [group, grouped])
+  const filtersActive = Boolean(selectedTab || search || fPeriodo || soNovos || regras.some(regraCompleta))
 
   function selectTab(key: string) {
     setSelectedTab((current) => (current === key ? '' : key))
@@ -263,9 +250,6 @@ export default function RegistrosPage() {
   function clearFilters() {
     setSelectedTab('')
     setSearch('')
-    setFOrigem('')
-    setFCampanha('')
-    setFSituacao('')
     setFPeriodo('')
     setSoNovos(false)
     setRegras([])
@@ -288,7 +272,9 @@ export default function RegistrosPage() {
   // então o botão Voltar do navegador fecha a tela.
   const [params, setParams] = useSearchParams()
   const avancadoAberto = params.get('avancado') === '1'
-  function abrirAvancado() {
+  const [inicioAvancado, setInicioAvancado] = useState<InicioExplorar | undefined>(undefined)
+  function abrirAvancado(inicio?: InicioExplorar) {
+    setInicioAvancado(inicio)
     setParams((atual) => {
       const novo = new URLSearchParams(atual)
       novo.set('avancado', '1')
@@ -460,13 +446,13 @@ export default function RegistrosPage() {
               )}</h3>
               <p className="mb-3 text-xs text-zinc-600">
                 {selectedInfo ? `Aba ${selectedInfo.aba} · ` : 'Todas as abas · '}
-                {formatNumber(grouped.length)} pessoas. Clique para ver a lista.
+                {formatNumber(grouped.length)} pessoas. Clique para abrir no Modo avançado.
 
               </p>
               <BarList
                 rows={byCanal}
                 total={scoped.length}
-                onSelect={(label) => setGroup({ kind: 'origem', label })}
+                onSelect={(label) => abrirAvancado({ dim: 'pessoa', periodo: 'tudo', regras: [{ campo: 'canal', op: 'em', valores: [label] }] })}
                 empty="Nenhum registro."
               />
             </section>
@@ -480,13 +466,13 @@ export default function RegistrosPage() {
               )}</h3>
               <p className="mb-3 text-xs text-zinc-600">
                 {selectedInfo ? `Aba ${selectedInfo.aba} · ` : 'Todas as abas · '}
-                {formatNumber(byCampanha.length)} campanhas. Clique para ver a lista.
+                {formatNumber(byCampanha.length)} campanhas. Clique para abrir no Modo avançado.
               </p>
               <div className="overflow-y-auto pr-1 md:max-h-[420px]">
                 <BarList
                   rows={byCampanha}
                   total={scoped.length}
-                  onSelect={(label) => setGroup({ kind: 'campanha', label })}
+                  onSelect={(label) => abrirAvancado({ dim: 'pessoa', periodo: 'tudo', regras: [{ campo: 'campanha', op: 'em', valores: [label] }] })}
                   empty="Nenhum registro."
                 />
               </div>
@@ -549,7 +535,7 @@ export default function RegistrosPage() {
                 />
                 <button
                   type="button"
-                  onClick={() => setExportOpen(true)}
+                  onClick={() => setExportar({ pessoas: filtered, nome: 'registros.csv' })}
                   className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
                 >
                   <i className="fa-solid fa-download mr-1.5" />
@@ -566,7 +552,7 @@ export default function RegistrosPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={abrirAvancado}
+                  onClick={() => abrirAvancado()}
                   title="Abrir em tela cheia: gráfico, resumo do período, filtros e colunas para ordenar"
                   className="xp-abrir"
                 >
@@ -595,60 +581,6 @@ export default function RegistrosPage() {
                         {tab.planilha} · {tab.aba} ({formatNumber(tab.count ?? 0)})
                       </option>
                     ))}
-                </select>
-              </label>
-              <label className="registros-filtro">
-                <span>Origem</span>
-                <select
-                  className={`filter-select ${fOrigem ? 'registros-filtro-ativo' : ''}`}
-                  value={fOrigem}
-                  onChange={(event) => {
-                    setFOrigem(event.target.value)
-                    setVisible(PAGE_SIZE)
-                  }}
-                >
-                  <option value="">Todas</option>
-                  {byCanal.map((linha) => (
-                    <option key={linha.label} value={linha.label}>
-                      {linha.label} ({formatNumber(linha.total)})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="registros-filtro">
-                <span>Campanha</span>
-                <select
-                  className={`filter-select ${fCampanha ? 'registros-filtro-ativo' : ''}`}
-                  value={fCampanha}
-                  onChange={(event) => {
-                    setFCampanha(event.target.value)
-                    setVisible(PAGE_SIZE)
-                  }}
-                >
-                  <option value="">Todas</option>
-                  {byCampanha.slice(0, 80).map((linha) => (
-                    <option key={linha.label} value={linha.label}>
-                      {linha.label} ({formatNumber(linha.total)})
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="registros-filtro">
-                <span>Situação</span>
-                <select
-                  className={`filter-select ${fSituacao ? 'registros-filtro-ativo' : ''}`}
-                  value={fSituacao}
-                  onChange={(event) => {
-                    setFSituacao(event.target.value)
-                    setVisible(PAGE_SIZE)
-                  }}
-                >
-                  <option value="">Todas</option>
-                  {(Object.keys(STATUS_ROTULO) as (keyof typeof STATUS_ROTULO)[]).map((chave) => (
-                    <option key={chave} value={chave}>
-                      {STATUS_ROTULO[chave]}
-                    </option>
-                  ))}
                 </select>
               </label>
               <label className="registros-filtro">
@@ -685,8 +617,8 @@ export default function RegistrosPage() {
               )}
             </div>
 
-            <div className="registros-regras" aria-label="Mais filtros">
-              <span className="registros-regras-rotulo">Mais filtros</span>
+            <div className="registros-regras" aria-label="Filtros">
+              <span className="registros-regras-rotulo">Filtros</span>
               <FiltroRegras
                 layout="linha"
                 pessoas={grouped}
@@ -801,26 +733,21 @@ export default function RegistrosPage() {
       )}
 
       {avancadoAberto && !isLoading && (
-        <ExplorarRegistros pessoas={people} onClose={fecharAvancado} onOpenRecord={setSelected} />
-      )}
-
-      {exportOpen && <ExportCsvModal filename="registros.csv" records={filtered} onClose={() => setExportOpen(false)} />}
-      {group && !selected && (
-        <RegistrosGroupModal
-          kind={group.kind}
-          label={group.label}
-          scope={selectedInfo ? `Aba ${selectedInfo.aba}` : 'Todas as abas'}
-          records={groupMerged}
-          onClose={() => setGroup(null)}
+        <ExplorarRegistros
+          pessoas={grouped}
+          inicio={inicioAvancado}
+          onClose={fecharAvancado}
           onOpenRecord={setSelected}
+          onExportarPessoas={(pessoas, nome) => setExportar({ pessoas, nome })}
         />
       )}
+
+      {exportar && <ExportCsvModal filename={exportar.nome} records={exportar.pessoas} onClose={() => setExportar(null)} />}
 
       {selected && (
         <RegistroModal
           record={selected}
           purchases={purchasesQuery.isError ? [] : purchasesQuery.data}
-          closeLabel={group ? 'Voltar à lista' : 'Fechar'}
           onClose={() => setSelected(null)}
           onApagar={admin ? () => apagarPessoaSelecionada(selected) : undefined}
         />

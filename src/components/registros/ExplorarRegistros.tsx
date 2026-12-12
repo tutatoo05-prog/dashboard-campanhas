@@ -96,23 +96,33 @@ function NumeroAnimado({ valor, formato }: { valor: number; formato: (v: number)
 
 type Ordem = { coluna: Metrica | 'rotulo' | 'entrada'; desc: boolean }
 
+/** Como a tela abre (ex.: clicou numa campanha da página: já abre filtrado nela, pessoa por pessoa). */
+export interface InicioExplorar {
+  dim?: Dimensao
+  periodo?: Periodo
+  regras?: Regra[]
+}
+
 interface Props {
   pessoas: RegistroAgrupado[]
   onClose: () => void
   onOpenRecord: (pessoa: RegistroAgrupado) => void
+  inicio?: InicioExplorar
+  /** Exportar pessoas (com escolha de colunas): o mesmo CSV da lista da página. */
+  onExportarPessoas: (pessoas: RegistroAgrupado[], nome: string) => void
 }
 
 /**
  * "Modo avançado" dos Registros, no espírito do YouTube Analytics: tela cheia, controles à esquerda,
  * gráfico das linhas marcadas em cima e a tabela inteira embaixo, com ordenação por coluna.
  */
-export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
-  const [periodo, setPeriodo] = useState<Periodo>('28')
-  const [dim, setDim] = useState<Dimensao>('campanha')
+export function ExplorarRegistros({ pessoas, onClose, onOpenRecord, inicio, onExportarPessoas }: Props) {
+  const [periodo, setPeriodo] = useState<Periodo>(inicio?.periodo ?? '28')
+  const [dim, setDim] = useState<Dimensao>(inicio?.dim ?? 'campanha')
   const [metricaGrafico, setMetricaGrafico] = useState<Metrica>('pessoas')
   const [gran, setGran] = useState<Granularidade>('dia')
   const [mostrarGrafico, setMostrarGrafico] = useState(true)
-  const [regras, setRegras] = useState<Regra[]>([])
+  const [regras, setRegras] = useState<Regra[]>(inicio?.regras ?? [])
   const [busca, setBusca] = useState('')
   const [ordem, setOrdem] = useState<Ordem>({ coluna: 'pessoas', desc: true })
   /** null = automático (as primeiras linhas da ordem atual). */
@@ -228,6 +238,8 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
   }
 
   function baixarCsv() {
+    // Pessoa por pessoa: mesmo CSV da lista (com escolha de colunas). Agrupado: a tabela de números como está.
+    if (porPessoa) return onExportarPessoas(ordenados.flatMap((g) => (g.pessoa ? [g.pessoa] : [])), 'registros-pessoas.csv')
     const cabecalho = [DIMENSOES.find((d) => d.id === dim)?.rotulo ?? 'Grupo', ...(porPessoa ? ['E-mail', 'Telefone', 'Origem', 'Campanha', 'Situação', 'Entrou em'] : []), ...METRICAS.map((m) => m.rotulo)]
     const linhas = ordenados.map((g) => [
       g.rotulo,
@@ -327,7 +339,7 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
                 <input type="checkbox" checked={mostrarGrafico} onChange={(event) => setMostrarGrafico(event.target.checked)} />
                 <i aria-hidden />
               </label>
-              <button type="button" className="xp-icone" onClick={baixarCsv} title="Baixar a tabela (CSV)" aria-label="Baixar CSV">
+              <button type="button" className="xp-icone" onClick={baixarCsv} title={porPessoa ? 'Baixar as pessoas (CSV, escolhendo as colunas)' : 'Baixar a tabela (CSV)'} aria-label="Baixar CSV">
                 <i className="fa-solid fa-download" />
               </button>
             </div>
