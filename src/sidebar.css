@@ -43,6 +43,16 @@
 }
 .fx-mi:hover .fx-ic { color: var(--ink); }
 
+/* Adesivos de tatuagem pequenos no lugar dos ícones de linha */
+.fx-stk { width: 26px; height: 26px; flex: none; transition: transform 0.15s; }
+.fx-mi:hover .fx-stk { transform: rotate(-8deg) scale(1.08); }
+.fx-mi-active .fx-stk { transform: rotate(-8deg); }
+.fx-sub .fx-stk { width: 22px; height: 22px; }
+/* No escuro o contorno preto some no fundo: recorte branco fino de adesivo */
+:root[data-theme='dark'] .fx-stk {
+  filter: drop-shadow(1px 0 0 var(--white)) drop-shadow(-1px 0 0 var(--white)) drop-shadow(0 1px 0 var(--white)) drop-shadow(0 -1px 0 var(--white));
+}
+
 .fx-lb,
 .fx-mi-active .fx-lb,
 :root[data-theme='dark'] .fx-mi-active .fx-lb { padding: 0; background: none; }

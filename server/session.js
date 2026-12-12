@@ -39,6 +39,8 @@ export function criarSessaoDev(user) {
 export async function getSessionUser(env, token) {
   if (!token) return null
   if (sessoesDev.has(token)) return sessoesDev.get(token)
+  // Sessão de dev de uma execução anterior do npm run dev: sumiu com a memória e nunca esteve no banco.
+  if (token.startsWith('dev_')) return null
 
   const guardado = usuariosEmMemoria.get(token)
   if (guardado && Date.now() - guardado.at < VALIDADE_CACHE_MS) return guardado.user

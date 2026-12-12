@@ -35,7 +35,26 @@ import { canAccessApi, canWriteAsUser, isAdmin } from './roles.js'
 import { handleRecuperacaoRequest } from './recuperacao.js'
 import { applySecurityHeaders } from './security.js'
 
-export function createApiMiddleware(env, { isProduction = false, devLogin = false } = {}) {
+export function createApiMiddleware(env, opcoes = {}) {
+  const tratar = criarTratador(env, opcoes)
+  // Erro não tratado numa rota (ex.: banco fora do ar) vira 500 em vez de derrubar o servidor do Vite.
+  return async (req, res, next) => {
+    try {
+      await tratar(req, res, next)
+    } catch (erro) {
+      console.error(`[api] ${req.method} ${req.url?.split('?')[0]}: ${erro?.message ?? erro}`)
+      if (!res.headersSent) {
+        res.statusCode = 500
+        res.setHeader('Content-Type', 'application/json')
+        res.end(JSON.stringify({ error: 'Erro interno.', code: 'INTERNAL' }))
+      } else if (!res.writableEnded) {
+        res.end()
+      }
+    }
+  }
+}
+
+function criarTratador(env, { isProduction = false, devLogin = false } = {}) {
   return async (req, res, next) => {
     if (!req.url?.startsWith('/api/')) {
       // Página/assets: o Vite (dev) ou o server estático (produção) cuidam

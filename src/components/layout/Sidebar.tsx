@@ -10,11 +10,12 @@ import { UserMenu } from '@/components/layout/UserMenu.tsx'
 import { logout } from '@/services/authService.ts'
 import { Avatar } from '@/components/layout/Avatar.tsx'
 import { CONTATOS_PATHS } from '@/lib/contatos.ts'
+import { Sticker } from '@/components/flash/Sticker.tsx'
 
 interface NavItem {
   to: string
   label: string
-  /** Ícone do Font Awesome (ex.: fa-chart-line). */
+  /** Nome do adesivo de tatuagem (ver components/flash/iconData.ts). */
   icon: string
   end?: boolean
   adminOnly?: boolean
@@ -26,41 +27,41 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: '',
     items: [
-      { to: '/', label: 'Início', icon: 'fa-chart-line', end: true, also: ['/compare'] },
-      { to: '/acoes', label: 'Central de Ações', icon: 'fa-list-check' },
+      { to: '/', label: 'Início', icon: 'chart', end: true, also: ['/compare'] },
+      { to: '/acoes', label: 'Central de Ações', icon: 'tasks' },
     ],
   },
   {
     title: 'Vendas',
     items: [
-      { to: '/leads', label: 'Contatos', icon: 'fa-address-book', also: CONTATOS_PATHS },
-      { to: '/purchases', label: 'Compras', icon: 'fa-cart-shopping' },
+      { to: '/leads', label: 'Contatos', icon: 'contacts', also: CONTATOS_PATHS },
+      { to: '/purchases', label: 'Compras', icon: 'cart' },
     ],
   },
   {
     title: 'Conteúdo',
     items: [
-      { to: '/videos', label: 'Vídeos', icon: 'fa-circle-play', adminOnly: true },
-      { to: '/live', label: 'Live', icon: 'fa-tower-broadcast' },
-      { to: '/clube', label: 'Clube', icon: 'fa-users', adminOnly: true },
-      { to: '/loja', label: 'Loja', icon: 'fa-bag-shopping', adminOnly: true },
+      { to: '/videos', label: 'Vídeos', icon: 'play', adminOnly: true },
+      { to: '/live', label: 'Live', icon: 'live' },
+      { to: '/clube', label: 'Clube', icon: 'group', adminOnly: true },
+      { to: '/loja', label: 'Loja', icon: 'bag', adminOnly: true },
     ],
   },
   {
     title: 'Gestão',
     items: [
-      { to: '/financas', label: 'Finanças', icon: 'fa-wallet', adminOnly: true },
-      { to: '/monitoramento', label: 'Monitoramento', icon: 'fa-heart-pulse', adminOnly: true },
+      { to: '/financas', label: 'Finanças', icon: 'cash', adminOnly: true },
+      { to: '/monitoramento', label: 'Monitoramento', icon: 'pulse', adminOnly: true },
     ],
   },
 ]
 
 /** Fica no pé do menu, recolhido, e só aparece para admin. */
 const ADMIN_ITEMS: NavItem[] = [
-  { to: '/acessos', label: 'Acessos', icon: 'fa-key' },
-  { to: '/config/usuarios', label: 'Usuários e cargos', icon: 'fa-users-gear' },
-  { to: '/config/seguranca', label: 'Segurança e backup', icon: 'fa-shield-halved' },
-  { to: '/config', label: 'Configurações', icon: 'fa-gear', end: true },
+  { to: '/acessos', label: 'Acessos', icon: 'key' },
+  { to: '/config/usuarios', label: 'Usuários e cargos', icon: 'roles' },
+  { to: '/config/seguranca', label: 'Segurança e backup', icon: 'shield' },
+  { to: '/config', label: 'Configurações', icon: 'gear', end: true },
 ]
 
 const ADMIN_ABERTO_KEY = 'sidebar-admin-aberto'
@@ -137,7 +138,7 @@ export default function Sidebar() {
       onClick={closeSidebarOnMobile}
       className={({ isActive }) => `fx-mi ${isActive || item.also?.includes(pathname) ? 'fx-mi-active' : ''}`}
     >
-      <i className={`fx-ic fa-solid ${item.icon}`} aria-hidden />
+      <Sticker name={item.icon} flat className="fx-stk" />
       <span className="fx-lb">{item.label}</span>
     </NavLink>
   )
@@ -201,7 +202,7 @@ export default function Sidebar() {
               title="Admin"
               onClick={alternarAdmin}
             >
-              <i className="fx-ic fa-solid fa-screwdriver-wrench" aria-hidden />
+              <Sticker name="tools" flat className="fx-stk" />
               <span className="fx-lb">Admin</span>
               <i className={`fx-chev fa-solid ${adminAberto ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden />
             </button>

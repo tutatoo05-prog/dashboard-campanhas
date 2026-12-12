@@ -7,6 +7,18 @@ function starPath(cx: number, cy: number, n: number, R: number, r: number, rot =
   }
   return d + 'Z';
 }
+/** Engrenagem: n dentes trapezoidais entre o raio interno r e o externo R. */
+function gearPath(cx: number, cy: number, n: number, R: number, r: number): string {
+  const p = (ang: number, rad: number) => (cx + rad * Math.cos(ang * Math.PI / 180)).toFixed(1) + ' ' + (cy + rad * Math.sin(ang * Math.PI / 180)).toFixed(1);
+  const passo = 360 / n;
+  let d = '';
+  for (let i = 0; i < n; i++) {
+    const a = i * passo - 90;
+    d += (i ? 'L' : 'M') + p(a - passo * 0.3, r) + 'L' + p(a - passo * 0.17, R) + 'L' + p(a + passo * 0.17, R) + 'L' + p(a + passo * 0.3, r);
+  }
+  return d + 'Z';
+}
+
 export const ICONS: Record<string, string> = {
   rose: `<path class="t" d="M48 66 C28 62 14 72 10 90 C30 92 44 84 48 66Z"/><path class="t" d="M52 66 C72 62 86 72 90 90 C70 92 56 84 52 66Z"/><path class="n" d="M50 64 V96"/>
     <circle class="r" cx="50" cy="38" r="30"/><path class="n" d="M50 38 m-5 0 a5 5 0 1 1 5 5 a10 10 0 1 1 -10 -10 a15 15 0 1 1 15 15 a20 20 0 1 1 -20 -20"/><path class="hl" d="M30 26 C34 18 40 14 47 13"/>`,
@@ -40,6 +52,15 @@ export const ICONS: Record<string, string> = {
   pulse: `<rect class="k" x="6" y="12" width="88" height="60" rx="9"/><path class="n" d="M14 44 H32 L40 24 L52 62 L60 38 H86" style="stroke:var(--t);stroke-width:5"/><path class="y" d="M36 72 H64 L68 88 H32Z"/><path class="n" d="M24 90 H76"/>`,
   cash: `<rect class="o" x="8" y="14" width="86" height="50" rx="6" transform="rotate(-7 50 40)"/><rect class="t" x="6" y="34" width="88" height="52" rx="7"/><circle class="y" cx="50" cy="60" r="17"/><text x="50" y="69" text-anchor="middle" font-size="26">$</text><circle class="w" cx="20" cy="60" r="4.5"/><circle class="w" cx="80" cy="60" r="4.5"/>`,
   group: `<circle class="o" cx="19" cy="40" r="12"/><path class="o" d="M1 84 C1 62 9 56 19 56 C29 56 37 62 37 84Z"/><circle class="t" cx="81" cy="40" r="12"/><path class="t" d="M63 84 C63 62 71 56 81 56 C91 56 99 62 99 84Z"/><circle class="y" cx="50" cy="32" r="16"/><path class="r" d="M20 94 C20 66 33 54 50 54 C67 54 80 66 80 94Z"/>`,
+  // Menu lateral (dez/2026): itens que não tinham adesivo.
+  contacts: `<rect class="o" x="14" y="8" width="70" height="84" rx="8"/><rect class="k" x="82" y="20" width="10" height="16" rx="3"/><rect class="k" x="82" y="44" width="10" height="16" rx="3"/><rect class="k" x="82" y="68" width="10" height="12" rx="3"/><circle class="y" cx="49" cy="38" r="13"/><path class="w" d="M27 76 C27 60 37 54 49 54 C61 54 71 60 71 76Z"/>`,
+  play: `<rect class="t" x="6" y="14" width="88" height="62" rx="12"/><circle class="y" cx="50" cy="45" r="20"/><path class="r" d="M44 34 L62 45 L44 56Z"/><path class="n" d="M50 76 V88 M30 90 H70"/>`,
+  live: `<path class="n" d="M24 20 C11 35 11 59 24 74 M76 20 C89 35 89 59 76 74" style="stroke:var(--t);stroke-width:7"/><path class="n" d="M35 31 C28 40 28 54 35 63 M65 31 C72 40 72 54 65 63" style="stroke:var(--o);stroke-width:7"/><path class="y" d="M41 95 L50 52 L59 95Z"/><circle class="r" cx="50" cy="47" r="10"/>`,
+  key: `<path class="o" d="M48 43 H93 V57 H85 V70 H73 V57 H48Z"/><circle class="y" cx="30" cy="50" r="23"/><circle class="w" cx="24" cy="50" r="8"/>`,
+  roles: `<circle class="y" cx="38" cy="28" r="17"/><path class="t" d="M4 90 C4 62 20 50 38 50 C56 50 72 62 72 90Z"/><path class="o" d="${gearPath(74, 72, 7, 24, 17)}"/><circle class="w" cx="74" cy="72" r="7.5"/>`,
+  shield: `<path class="t" d="M50 5 L89 19 C89 56 75 80 50 95 C25 80 11 56 11 19Z"/><path class="n" d="M50 5 V95" style="stroke-width:2;opacity:.25"/><path class="n" d="M33 50 L46 63 L69 37" style="stroke:var(--white);stroke-width:9"/>`,
+  gear: `<path class="o" d="${gearPath(50, 50, 8, 45, 34)}"/><circle class="y" cx="50" cy="50" r="22"/><circle class="w" cx="50" cy="50" r="10"/>`,
+  tools: `<g transform="rotate(-45 50 50)"><rect class="r" x="41" y="58" width="18" height="36" rx="6"/><path class="w" d="M45 58 V16 L50 7 L55 16 V58Z"/></g><g transform="rotate(45 50 50)"><rect class="y" x="42" y="32" width="16" height="62" rx="7"/><path class="o" d="M28 6 V24 C28 40 72 40 72 24 V6 H60 V20 H40 V6Z"/></g>`,
 };
 
 export type IconName = keyof typeof ICONS
