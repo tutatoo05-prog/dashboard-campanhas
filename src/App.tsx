@@ -22,6 +22,7 @@ const AcessosPage = lazy(() => import('@/pages/AcessosPage.tsx'))
 const LeadsPage = lazy(() => import('@/pages/LeadsPage.tsx'))
 const RecuperacaoPage = lazy(() => import('@/pages/RecuperacaoPage.tsx'))
 const RegistrosPage = lazy(() => import('@/pages/RegistrosPage.tsx'))
+const ContatosLayout = lazy(() => import('@/pages/ContatosLayout.tsx'))
 const LivePage = lazy(() => import('@/pages/LivePage.tsx'))
 const VideosPage = lazy(() => import('@/pages/VideosPage.tsx'))
 const FinancasPage = lazy(() => import('@/pages/FinancasPage.tsx'))
@@ -203,9 +204,11 @@ function AppRoutes() {
             </RequireAdmin>
           }
         />
-        <Route path="leads" element={<LeadsPage />} />
-        <Route path="recuperacao" element={<RecuperacaoPage />} />
-        <Route path="registros" element={<RegistrosPage />} />
+        <Route element={<ContatosLayout />}>
+          <Route path="leads" element={<LeadsPage />} />
+          <Route path="recuperacao" element={<RecuperacaoPage />} />
+          <Route path="registros" element={<RegistrosPage />} />
+        </Route>
         <Route path="live" element={<LivePage />} />
         <Route
           path="videos"

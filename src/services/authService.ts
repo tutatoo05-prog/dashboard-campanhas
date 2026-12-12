@@ -148,3 +148,11 @@ export async function resetPassword(token: string, senha: string): Promise<Simpl
 
   return data
 }
+
+/** Só no npm run dev: entra como o primeiro admin do banco local, sem senha (ver server/devLogin.js). */
+export async function devLogin(): Promise<AuthResult> {
+  const response = await fetch('/api/auth/dev-login', { method: 'POST', credentials: 'include' })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error ?? 'Login de dev indisponível.')
+  return data
+}

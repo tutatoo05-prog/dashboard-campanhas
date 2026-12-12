@@ -27,8 +27,18 @@ export function limparCacheDeSessoes() {
   usuariosEmMemoria.clear()
 }
 
+/** Sessões do login de dev (server/devLogin.js): só existem na memória do npm run dev, nunca no banco. */
+const sessoesDev = new Map()
+
+export function criarSessaoDev(user) {
+  const token = `dev_${randomBytes(24).toString('hex')}`
+  sessoesDev.set(token, user)
+  return token
+}
+
 export async function getSessionUser(env, token) {
   if (!token) return null
+  if (sessoesDev.has(token)) return sessoesDev.get(token)
 
   const guardado = usuariosEmMemoria.get(token)
   if (guardado && Date.now() - guardado.at < VALIDADE_CACHE_MS) return guardado.user
@@ -55,6 +65,7 @@ export async function getSessionUser(env, token) {
 export async function destroySession(env, token) {
   if (!token) return
   usuariosEmMemoria.delete(token)
+  if (sessoesDev.delete(token)) return
   await query(env, 'delete from sessions where token = $1', [token])
 }
 

@@ -1,0 +1,77 @@
+/* ───── Sidebar enxuta: ícones simples, linhas compactas, item ativo com fundo laranja ─────
+   Carregado por último: sobrescreve o visual de adesivos (flash.css / dark.css / topnav.css). */
+
+.fx-nav { display: flex; flex-direction: column; gap: 0; }
+.fx-grp { display: grid; gap: 2px; }
+.fx-grp + .fx-grp { margin-top: 14px; }
+
+.fx-sec {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  margin: 0 10px 4px;
+  color: var(--muted);
+}
+.fx-sec::after,
+:root[data-theme='dark'] .fx-sec::after { display: none; }
+
+.fx-mi {
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.fx-mi:hover { transform: none; background: rgba(21, 17, 13, 0.07); }
+:root[data-theme='dark'] .fx-mi:hover { background: rgba(226, 234, 246, 0.07); }
+
+.fx-ic {
+  width: 20px;
+  flex: none;
+  text-align: center;
+  font-size: 1rem;
+  color: var(--muted);
+  transition: color 0.15s;
+}
+.fx-mi:hover .fx-ic { color: var(--ink); }
+
+.fx-lb,
+.fx-mi-active .fx-lb,
+:root[data-theme='dark'] .fx-mi-active .fx-lb { padding: 0; background: none; }
+
+.fx-mi-active,
+.fx-mi-active:hover { background: var(--o); color: #1a1206; }
+.fx-mi-active .fx-ic,
+.fx-mi-active:hover .fx-ic { color: #1a1206; }
+.fx-mi-active::after { content: none; display: none; }
+
+.fx-chev { margin-left: auto; font-size: 0.7rem; color: var(--muted); }
+.fx-admin { margin-top: auto; padding-top: 14px; }
+.fx-sub { display: grid; gap: 2px; padding-left: 12px; }
+.fx-sub .fx-mi { font-size: 0.85rem; min-height: 34px; }
+
+/* Botão "Comparar períodos" no topo do Dashboard */
+.dash-compare-btn { width: fit-content; }
+
+@media (max-width: 1279px) {
+  .fx-mi { min-height: 44px; }
+}
+
+@media (min-width: 1280px) {
+  .app-shell.sidebar-collapsed .fx-sec { display: none; }
+  .app-shell.sidebar-collapsed .fx-grp + .fx-grp { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(127, 127, 127, 0.2); }
+  .app-shell.sidebar-collapsed .fx-mi { justify-content: center; padding: 0; }
+  .app-shell.sidebar-collapsed .fx-chev { display: none; }
+  .app-shell.sidebar-collapsed .fx-sub { padding-left: 0; }
+}
+
+/* Abas da página Contatos (Leads · Recuperação · Registros): só a largura dos botões */
+.contatos-abas { display: inline-flex; width: fit-content; max-width: 100%; }

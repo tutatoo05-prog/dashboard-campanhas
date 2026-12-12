@@ -14,7 +14,7 @@ export default defineConfig(({ mode }) => {
       {
         name: 'api-proxy',
         configureServer(server) {
-          server.middlewares.use(createApiMiddleware(env, { isProduction: false }))
+          server.middlewares.use(createApiMiddleware(env, { isProduction: false, devLogin: true }))
         },
         configurePreviewServer(server) {
           server.middlewares.use(createApiMiddleware(env, { isProduction }))

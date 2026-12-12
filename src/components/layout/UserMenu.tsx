@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AvatarPicker } from '@/components/layout/AvatarPicker.tsx'
 import { updateProfile } from '@/services/profileService.ts'
-import { canAccessPath, isAdmin } from '@/lib/roles.ts'
 import { getDisplayName } from '@/lib/userDisplay.ts'
 import { useAuthStore } from '@/store/authStore.ts'
 import { useMascotStore } from '@/store/mascotStore.ts'
@@ -16,25 +15,7 @@ const MODOS: { id: ThemeMode; rotulo: string }[] = [
   { id: 'auto', rotulo: 'Auto' },
 ]
 
-interface Atalho {
-  to: string
-  rotulo: string
-  icone: string
-}
-
-const OPERACAO: Atalho[] = [
-  { to: '/live', rotulo: 'Live', icone: 'fa-tower-broadcast' },
-  { to: '/videos', rotulo: 'Vídeos', icone: 'fa-circle-play' },
-  { to: '/acessos', rotulo: 'Acessos', icone: 'fa-key' },
-]
-
-const ADMIN: Atalho[] = [
-  { to: '/config/usuarios', rotulo: 'Usuários e cargos', icone: 'fa-users-gear' },
-  { to: '/config/seguranca', rotulo: 'Segurança e backup', icone: 'fa-shield-halved' },
-  { to: '/config', rotulo: 'Configurações', icone: 'fa-gear' },
-]
-
-/** Menu pequeno (dropdown) do botão "mais" do usuário. */
+/** Menu pequeno (dropdown) do botão "mais" do usuário: só a conta e as preferências. As páginas ficam na sidebar. */
 export function UserMenu({ onClose }: { onClose: () => void }) {
   const user = useAuthStore((state) => state.user)
   const setUser = useAuthStore((state) => state.setUser)
@@ -53,8 +34,6 @@ export function UserMenu({ onClose }: { onClose: () => void }) {
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
 
-  const admin = isAdmin(user)
-  const operacao = OPERACAO.filter((item) => canAccessPath(user, item.to))
   const mudou = nome.trim() !== getDisplayName(user) || avatar !== (user?.avatar ?? '')
 
   async function salvar() {
@@ -81,13 +60,6 @@ export function UserMenu({ onClose }: { onClose: () => void }) {
     if (!mascotEnabled) setMascotEnabled(true)
     window.setTimeout(startTour, mascotEnabled ? 0 : 400)
   }
-
-  const linha = (item: Atalho) => (
-    <button key={item.to} type="button" role="menuitem" className="dd-row" onClick={() => ir(item.to)}>
-      <i className={`fa-solid ${item.icone}`} />
-      {item.rotulo}
-    </button>
-  )
 
   if (editando) {
     return (
@@ -116,10 +88,6 @@ export function UserMenu({ onClose }: { onClose: () => void }) {
         <i className="fa-solid fa-user-pen" />
         Editar perfil
       </button>
-      {operacao.length > 0 && <p className="dd-sec">Operação</p>}
-      {operacao.map(linha)}
-      {admin && <p className="dd-sec">Admin</p>}
-      {admin && ADMIN.map(linha)}
       <p className="dd-sec">Preferências</p>
       <div className="dd-row dd-pref">
         <i className="fa-solid fa-circle-half-stroke" />

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useLocation } from 'react-router-dom'
-import { login, register } from '@/services/authService.ts'
+import { devLogin, login, register } from '@/services/authService.ts'
 import { useAuthStore } from '@/store/authStore.ts'
 import { PasswordField, isPasswordValid } from '@/components/auth/PasswordField.tsx'
 import { AuthBackdrop } from '@/components/auth/AuthBackdrop.tsx'
@@ -91,6 +91,19 @@ export default function LoginPage() {
       setSenha('')
       setSenhaConfirm('')
       shakeCard()
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function entrarComoDev() {
+    setError('')
+    setLoading(true)
+    try {
+      const result = await devLogin()
+      setUser(result.user)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login de dev indisponível.')
     } finally {
       setLoading(false)
     }
@@ -237,6 +250,12 @@ export default function LoginPage() {
                 )}
               </button>
             </form>
+            {import.meta.env.DEV && (
+              <button type="button" className="mt-3 w-full rounded-xl border border-dashed border-zinc-600 py-2 text-sm text-zinc-400" disabled={loading} onClick={() => void entrarComoDev()}>
+                <i className="fa-solid fa-code mr-2" />
+                Entrar como admin (dev)
+              </button>
+            )}
           </div>
         </div>
 

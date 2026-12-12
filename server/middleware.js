@@ -1,4 +1,5 @@
 import { handleAuthRequest } from './authHandler.js'
+import { handleDevLogin } from './devLogin.js'
 import { handleTelegramWebhook } from './aprovacaoTelegram.js'
 import { handleMetaRequest } from './metaHandler.js'
 import { handleReportRequest } from './reportHandler.js'
@@ -34,7 +35,7 @@ import { canAccessApi, canWriteAsUser, isAdmin } from './roles.js'
 import { handleRecuperacaoRequest } from './recuperacao.js'
 import { applySecurityHeaders } from './security.js'
 
-export function createApiMiddleware(env, { isProduction = false } = {}) {
+export function createApiMiddleware(env, { isProduction = false, devLogin = false } = {}) {
   return async (req, res, next) => {
     if (!req.url?.startsWith('/api/')) {
       // Página/assets: o Vite (dev) ou o server estático (produção) cuidam
@@ -111,6 +112,11 @@ export function createApiMiddleware(env, { isProduction = false } = {}) {
     // Chamado pelo Plesk depois de puxar o código (protegido por DEPLOY_TOKEN, ver server/deploy.js).
     if (req.url.startsWith('/api/deploy')) {
       await handleDeployRequest(req, res, env)
+      return
+    }
+
+    if (devLogin && req.url.split('?')[0] === '/api/auth/dev-login') {
+      await handleDevLogin(req, res, env)
       return
     }
 

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useMediaQuery } from '@/lib/useMediaQuery.ts'
 import { PageHero } from '@/components/flash/PageHero.tsx'
 import { useQuery } from '@tanstack/react-query'
@@ -324,6 +325,10 @@ export default function DashboardPage() {
           Acompanhe performance, identifique a campanha que mais traz resultado e receba
           recomendações automáticas sobre onde investir mais, corrigir ou pausar.
         </p>
+        <Link to="/compare" className="ac-btn dash-compare-btn mt-3 inline-flex items-center gap-2">
+          <i className="fa-solid fa-scale-balanced" aria-hidden />
+          Comparar períodos
+        </Link>
       </PageHero>
 
       <section

@@ -9,50 +9,61 @@ import { Tatu } from '@/components/mascot/Tatu.tsx'
 import { UserMenu } from '@/components/layout/UserMenu.tsx'
 import { logout } from '@/services/authService.ts'
 import { Avatar } from '@/components/layout/Avatar.tsx'
-import { Sticker } from '@/components/flash/Sticker.tsx'
+import { CONTATOS_PATHS } from '@/lib/contatos.ts'
 
 interface NavItem {
   to: string
   label: string
-  /** Nome do adesivo de tatuagem (ver components/flash/iconData.ts). */
-  sticker: string
+  /** Ícone do Font Awesome (ex.: fa-chart-line). */
+  icon: string
   end?: boolean
   adminOnly?: boolean
+  /** Outros endereços que também deixam o item aceso (abas da mesma página). */
+  also?: string[]
 }
 
 const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   {
-    title: 'Visão geral',
+    title: '',
     items: [
-      { to: '/', label: 'Dashboard', sticker: 'chart', end: true },
-      { to: '/acoes', label: 'Central de Ações', sticker: 'tasks' },
-      { to: '/compare', label: 'Comparar', sticker: 'scales' },
+      { to: '/', label: 'Início', icon: 'fa-chart-line', end: true, also: ['/compare'] },
+      { to: '/acoes', label: 'Central de Ações', icon: 'fa-list-check' },
     ],
   },
   {
-    title: 'Dados',
+    title: 'Vendas',
     items: [
-      { to: '/leads', label: 'Leads', sticker: 'person' },
-      { to: '/recuperacao', label: 'Recuperação', sticker: 'cartback' },
-      { to: '/registros', label: 'Registros', sticker: 'notebook' },
-      { to: '/purchases', label: 'Compras', sticker: 'cart' },
+      { to: '/leads', label: 'Contatos', icon: 'fa-address-book', also: CONTATOS_PATHS },
+      { to: '/purchases', label: 'Compras', icon: 'fa-cart-shopping' },
     ],
   },
   {
-    title: 'Operação',
+    title: 'Conteúdo',
     items: [
-      { to: '/monitoramento', label: 'Monitoramento', sticker: 'pulse', adminOnly: true },
-      { to: '/financas', label: 'Finanças', sticker: 'cash', adminOnly: true },
-      { to: '/clube', label: 'Clube', sticker: 'group', adminOnly: true },
+      { to: '/videos', label: 'Vídeos', icon: 'fa-circle-play', adminOnly: true },
+      { to: '/live', label: 'Live', icon: 'fa-tower-broadcast' },
+      { to: '/clube', label: 'Clube', icon: 'fa-users', adminOnly: true },
+      { to: '/loja', label: 'Loja', icon: 'fa-bag-shopping', adminOnly: true },
     ],
   },
   {
-    title: 'Tuzinho Store',
+    title: 'Gestão',
     items: [
-      { to: '/loja', label: 'Loja', sticker: 'bag', adminOnly: true },
+      { to: '/financas', label: 'Finanças', icon: 'fa-wallet', adminOnly: true },
+      { to: '/monitoramento', label: 'Monitoramento', icon: 'fa-heart-pulse', adminOnly: true },
     ],
   },
 ]
+
+/** Fica no pé do menu, recolhido, e só aparece para admin. */
+const ADMIN_ITEMS: NavItem[] = [
+  { to: '/acessos', label: 'Acessos', icon: 'fa-key' },
+  { to: '/config/usuarios', label: 'Usuários e cargos', icon: 'fa-users-gear' },
+  { to: '/config/seguranca', label: 'Segurança e backup', icon: 'fa-shield-halved' },
+  { to: '/config', label: 'Configurações', icon: 'fa-gear', end: true },
+]
+
+const ADMIN_ABERTO_KEY = 'sidebar-admin-aberto'
 
 export default function Sidebar() {
   const user = useAuthStore((state) => state.user)
@@ -62,6 +73,7 @@ export default function Sidebar() {
   const setUser = useAuthStore((state) => state.setUser)
   const { pathname } = useLocation()
   const [menuAberto, setMenuAberto] = useState(false)
+  const [adminAberto, setAdminAberto] = useState(() => localStorage.getItem(ADMIN_ABERTO_KEY) === '1')
   const [pos, setPos] = useState({ left: 0, top: 0 })
   const blocoRef = useRef<HTMLDivElement>(null)
   const popRef = useRef<HTMLDivElement>(null)
@@ -106,6 +118,29 @@ export default function Sidebar() {
     setUser(null)
   }
   const userLabel = getDisplayName(user)
+  const admin = isAdmin(user)
+  const naAreaAdmin = ADMIN_ITEMS.some((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))
+
+  function alternarAdmin() {
+    setAdminAberto((aberto) => {
+      localStorage.setItem(ADMIN_ABERTO_KEY, aberto ? '0' : '1')
+      return !aberto
+    })
+  }
+
+  const link = (item: NavItem) => (
+    <NavLink
+      key={item.to}
+      to={item.to}
+      end={item.end}
+      title={item.label}
+      onClick={closeSidebarOnMobile}
+      className={({ isActive }) => `fx-mi ${isActive || item.also?.includes(pathname) ? 'fx-mi-active' : ''}`}
+    >
+      <i className={`fx-ic fa-solid ${item.icon}`} aria-hidden />
+      <span className="fx-lb">{item.label}</span>
+    </NavLink>
+  )
 
   return (
     <aside
@@ -147,28 +182,32 @@ export default function Sidebar() {
 
       <nav className="fx-nav" aria-label="Menu principal">
         {NAV_SECTIONS.map((section) => {
-          const items = section.items.filter((item) => (!item.adminOnly || isAdmin(user)) && canAccessPath(user, item.to))
+          const items = section.items.filter((item) => (!item.adminOnly || admin) && canAccessPath(user, item.to))
           if (!items.length) return null
           return (
-            <div key={section.title}>
-              <p className="fx-sec">{section.title}</p>
-              {items.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.end}
-                  onClick={closeSidebarOnMobile}
-                  className={({ isActive }) => `fx-mi ${isActive ? 'fx-mi-active' : ''}`}
-                >
-                  <span className="fx-bd">
-                    <Sticker name={item.sticker} flat />
-                  </span>
-                  <span className="fx-lb">{item.label}</span>
-                </NavLink>
-              ))}
+            <div key={section.title || 'topo'} className="fx-grp">
+              {section.title && <p className="fx-sec">{section.title}</p>}
+              {items.map(link)}
             </div>
           )
         })}
+
+        {admin && (
+          <div className="fx-grp fx-admin">
+            <button
+              type="button"
+              className={`fx-mi fx-admin-btn ${naAreaAdmin && !adminAberto ? 'fx-mi-active' : ''}`}
+              aria-expanded={adminAberto}
+              title="Admin"
+              onClick={alternarAdmin}
+            >
+              <i className="fx-ic fa-solid fa-screwdriver-wrench" aria-hidden />
+              <span className="fx-lb">Admin</span>
+              <i className={`fx-chev fa-solid ${adminAberto ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden />
+            </button>
+            {adminAberto && <div className="fx-sub">{ADMIN_ITEMS.map(link)}</div>}
+          </div>
+        )}
       </nav>
 
     </aside>
