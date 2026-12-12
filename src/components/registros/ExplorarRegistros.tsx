@@ -23,6 +23,7 @@ import {
 } from '@/lib/explorador.ts'
 import type { Regra } from '@/lib/filtros.ts'
 import { FiltroRegras } from '@/components/filtros/FiltroRegras.tsx'
+import { usePrivacyStore } from '@/store/privacyStore.ts'
 
 /** Cores das linhas marcadas (a faixa da tabela usa a mesma). */
 const CORES = ['#3b82f6', '#84cc16', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#ef4444', '#6366f1', '#eab308', '#06b6d4']
@@ -260,9 +261,12 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
             </b>
           </span>
         </div>
-        <button type="button" className="xp-fechar" onClick={fechar} title="Fechar (Esc)" aria-label="Fechar">
-          <i className="fa-solid fa-xmark" />
-        </button>
+        <div className="xp-topo-acoes">
+          <BotaoPrivacidade />
+          <button type="button" className="xp-fechar" onClick={fechar} title="Fechar (Esc)" aria-label="Fechar">
+            <i className="fa-solid fa-xmark" />
+          </button>
+        </div>
       </header>
 
       <div className="xp-corpo">
@@ -566,5 +570,24 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
       </div>
     </div>,
     document.body,
+  )
+}
+
+/** Mesmo liga/desliga do cabeçalho do dash: a tela cheia cobre o cabeçalho, então o botão vem junto. */
+function BotaoPrivacidade() {
+  const privado = usePrivacyStore((state) => state.ligado)
+  const alternar = usePrivacyStore((state) => state.alternar)
+  return (
+    <button
+      type="button"
+      className={`xp-privacidade ${privado ? 'xp-privacidade-on' : ''}`}
+      onClick={alternar}
+      title={privado ? 'Mostrar valores, nomes, e-mails e telefones' : 'Esconder valores, nomes, e-mails e telefones'}
+      aria-label={privado ? 'Desligar o modo privacidade' : 'Ligar o modo privacidade'}
+      aria-pressed={privado}
+    >
+      <i className={privado ? 'fa-solid fa-eye-slash' : 'fa-regular fa-eye'} />
+      <span>{privado ? 'Mostrar dados' : 'Esconder dados'}</span>
+    </button>
   )
 }
