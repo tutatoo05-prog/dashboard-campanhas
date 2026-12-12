@@ -35,6 +35,7 @@ import {
   type Periodo,
   type SituacaoLead,
 } from '@/lib/leadsAnalytics.ts'
+import { AtalhoModoAvancado } from '@/components/registros/AtalhoModoAvancado.tsx'
 
 const POR_PAGINA = 25
 const DIA = 86_400_000
@@ -307,6 +308,7 @@ export default function LeadsPage() {
               </button>
             ))}
           </div>
+          <AtalhoModoAvancado visao="leads" />
         </div>
       </PageHero>
 

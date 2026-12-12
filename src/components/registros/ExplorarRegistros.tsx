@@ -99,6 +99,7 @@ type Ordem = { coluna: Metrica | 'rotulo' | 'entrada'; desc: boolean }
 /** Como a tela abre (ex.: clicou numa campanha da página: já abre filtrado nela, pessoa por pessoa). */
 export interface InicioExplorar {
   dim?: Dimensao
+  metrica?: Metrica
   periodo?: Periodo
   regras?: Regra[]
 }
@@ -119,7 +120,7 @@ interface Props {
 export function ExplorarRegistros({ pessoas, onClose, onOpenRecord, inicio, onExportarPessoas }: Props) {
   const [periodo, setPeriodo] = useState<Periodo>(inicio?.periodo ?? '28')
   const [dim, setDim] = useState<Dimensao>(inicio?.dim ?? 'campanha')
-  const [metricaGrafico, setMetricaGrafico] = useState<Metrica>('pessoas')
+  const [metricaGrafico, setMetricaGrafico] = useState<Metrica>(inicio?.metrica ?? 'pessoas')
   const [gran, setGran] = useState<Granularidade>('dia')
   const [mostrarGrafico, setMostrarGrafico] = useState(true)
   const [regras, setRegras] = useState<Regra[]>(inicio?.regras ?? [])

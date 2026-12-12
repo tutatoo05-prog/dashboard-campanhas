@@ -18,6 +18,7 @@ import { useSearchParams } from 'react-router-dom'
 import { FiltroRegras } from '@/components/filtros/FiltroRegras.tsx'
 import { aplicarRegras, regraCompleta, type Regra } from '@/lib/filtros.ts'
 import { formatDateTime as formatDate } from '@/lib/format.ts'
+import { visaoDoEndereco } from '@/components/registros/AtalhoModoAvancado.tsx'
 
 const PAGE_SIZE = 200
 
@@ -277,6 +278,7 @@ export default function RegistrosPage() {
     setInicioAvancado(inicio)
     setParams((atual) => {
       const novo = new URLSearchParams(atual)
+      novo.delete('ver')
       novo.set('avancado', '1')
       return novo
     })
@@ -286,6 +288,7 @@ export default function RegistrosPage() {
       (atual) => {
         const novo = new URLSearchParams(atual)
         novo.delete('avancado')
+        novo.delete('ver')
         return novo
       },
       { replace: true },
@@ -735,7 +738,7 @@ export default function RegistrosPage() {
       {avancadoAberto && !isLoading && (
         <ExplorarRegistros
           pessoas={grouped}
-          inicio={inicioAvancado}
+          inicio={inicioAvancado ?? visaoDoEndereco(params.get('ver'))}
           onClose={fecharAvancado}
           onOpenRecord={setSelected}
           onExportarPessoas={(pessoas, nome) => setExportar({ pessoas, nome })}

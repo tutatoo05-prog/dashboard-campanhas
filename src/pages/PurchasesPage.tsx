@@ -6,12 +6,13 @@ import { fetchLeads } from '@/services/leadService.ts'
 import { PurchaseModal } from '@/components/purchases/PurchaseModal.tsx'
 import { SalesRhythm } from '@/components/purchases/SalesRhythm.tsx'
 import { GroupSalesModal, type GroupKind } from '@/components/purchases/GroupSalesModal.tsx'
-import { HotmartEventsPanel, type EventGroup } from '@/components/purchases/HotmartEventsPanel.tsx'
+import { HotmartEventsPanel } from '@/components/purchases/HotmartEventsPanel.tsx'
 import { formatCurrency, formatNumber } from '@/lib/format.ts'
 import { exportCsv } from '@/lib/csv.ts'
 import type { Purchase } from '@/types'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
 import { FilterToggle } from '@/components/layout/FilterToggle.tsx'
+import { AtalhoModoAvancado } from '@/components/registros/AtalhoModoAvancado.tsx'
 
 interface GroupRow {
   key: string
@@ -106,7 +107,7 @@ export default function PurchasesPage() {
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos')
   const [selected, setSelected] = useState<Purchase | null>(null)
   // Janela com as vendas de uma campanha ou de um curso (abre ao clicar nas listas "Vendas por ...").
-  const [group, setGroup] = useState<{ kind: GroupKind; key: string; eyebrow?: string; items?: Purchase[] } | null>(null)
+  const [group, setGroup] = useState<{ kind: GroupKind; key: string } | null>(null)
 
   const purchasesQuery = useQuery({
     queryKey: ['purchases'],
@@ -173,6 +174,9 @@ export default function PurchasesPage() {
           Todas as vendas registradas, separadas por curso e por campanha de origem — a base
           real de quem virou aluno, não só quem clicou no anúncio.
         </p>
+        <div className="lv-hero-controls">
+          <AtalhoModoAvancado visao="compras" />
+        </div>
       </PageHero>
 
       {error && (
@@ -269,11 +273,7 @@ export default function PurchasesPage() {
             </section>
           )}
 
-          <HotmartEventsPanel
-            onOpen={(eventGroup: EventGroup) =>
-              setGroup({ kind: 'evento', key: eventGroup.key, eyebrow: eventGroup.eyebrow, items: eventGroup.items })
-            }
-          />
+          <HotmartEventsPanel />
 
           <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="surface-card p-4">
@@ -431,11 +431,7 @@ export default function PurchasesPage() {
               <GroupSalesModal
                 kind={group.kind}
                 label={group.key}
-                eyebrow={group.eyebrow}
-                purchases={
-                  group.items ??
-                  purchases.filter((purchase) => groupKey(purchase, group.kind === 'curso' ? 'curso' : 'campanha') === group.key)
-                }
+                purchases={purchases.filter((purchase) => groupKey(purchase, group.kind) === group.key)}
                 onClose={() => setGroup(null)}
                 onOpenSale={setSelected}
               />

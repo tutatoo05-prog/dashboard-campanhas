@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { PageHero } from '@/components/flash/PageHero.tsx'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
@@ -9,6 +10,7 @@ import { exportCsv } from '@/lib/csv.ts'
 import { formatCurrency, formatNumber, formatPercent } from '@/lib/format.ts'
 import { dataRelativa, notasPorChave, whatsappDe } from '@/lib/leadsAnalytics.ts'
 import type { SituacaoContato } from '@/types'
+import { AtalhoModoAvancado } from '@/components/registros/AtalhoModoAvancado.tsx'
 
 const POR_PAGINA = 25
 const MOTIVOS: MotivoRecuperacao[] = ['abandono', 'pix_boleto', 'cancelamento', 'reembolso']
@@ -19,7 +21,9 @@ type Ordem = 'recentes' | 'valor' | 'parados'
 export default function RecuperacaoPage() {
   const queryClient = useQueryClient()
   const [estado, setEstado] = useState<Estado>('aberto')
-  const [motivo, setMotivo] = useState<MotivoRecuperacao | ''>('')
+  const [params] = useSearchParams()
+  const motivoDoEndereco = params.get('motivo') as MotivoRecuperacao | null
+  const [motivo, setMotivo] = useState<MotivoRecuperacao | ''>(motivoDoEndereco && MOTIVOS.includes(motivoDoEndereco) ? motivoDoEndereco : '')
   const [contato, setContato] = useState<SituacaoContato | ''>('')
   const [produto, setProduto] = useState('')
   const [ordem, setOrdem] = useState<Ordem>('recentes')
@@ -127,6 +131,7 @@ export default function RecuperacaoPage() {
           >
             <i className={`fa-solid fa-rotate${dados.isFetching ? ' fa-spin' : ''}`} /> Atualizar
           </button>
+          <AtalhoModoAvancado visao="recuperacao" />
         </div>
       </PageHero>
 

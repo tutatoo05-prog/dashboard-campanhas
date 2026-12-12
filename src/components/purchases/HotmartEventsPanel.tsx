@@ -1,99 +1,33 @@
 import { useQuery } from '@tanstack/react-query'
 import { fetchHotmartEvents } from '@/services/hotmartEventsService.ts'
 import { formatCurrency, formatNumber } from '@/lib/format.ts'
-import type { HotmartEvent, Purchase } from '@/types'
-
-export interface EventGroup {
-  key: string
-  eyebrow: string
-  items: Purchase[]
-}
-
-const SITUATION_LABEL: Record<string, string> = {
-  pago: 'Pago',
-  cancelado: 'Cancelado',
-  pendente: 'Pendente',
-  vencido: 'Vencido?',
-  recuperado: 'Comprou depois',
-  'ja comprou': 'Já é aluno',
-  'em aberto': 'Em aberto',
-  cancelada: 'Cancelada',
-  atrasada: 'Atrasada',
-  expirada: 'Expirada',
-  reembolsada: 'Reembolsada',
-  chargeback: 'Chargeback',
-  regularizada: 'Já regularizou',
-  repetido: 'Aviso repetido',
-}
-
-function brDate(iso: string): string {
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-}
-
-/** Evento da Hotmart no formato que as janelas de venda já sabem mostrar. */
-export function eventToPurchase(event: HotmartEvent, eyebrow: string): Purchase {
-  return {
-    id: event.id,
-    nome: event.nome,
-    email: event.email,
-    telefone: event.telefone,
-    curso: event.produto,
-    campanha: event.campanha || event.canal,
-    liberacao: '',
-    data: brDate(event.data),
-    valor: event.valor,
-    status: 'ativo',
-    createdAt: event.data,
-    src: event.src || null,
-    xcod: event.xcod || null,
-    campaignId: event.campaignId,
-    pagamentoTipo: event.pagamento || null,
-    evento: eyebrow,
-    badge: event.situacao ? (SITUATION_LABEL[event.situacao] ?? event.situacao) : null,
-  }
-}
-
-/** Uma linha por pessoa (a mais recente), para o carrinho abandonado não repetir quem tentou várias vezes. */
-function latestPerPerson(events: HotmartEvent[]): HotmartEvent[] {
-  const seen = new Set<string>()
-  const result: HotmartEvent[] = []
-  for (const event of [...events].sort((a, b) => b.data.localeCompare(a.data))) {
-    const key = event.email || event.id
-    if (seen.has(key)) continue
-    seen.add(key)
-    result.push(event)
-  }
-  return result
-}
+import { Link } from 'react-router-dom'
 
 interface CardProps {
   label: string
   value: number
   hint: string
   tone: 'amber' | 'red' | 'zinc'
-  onClick: () => void
+  /** Abre a Recuperação já filtrada: lá cada pessoa tem a mensagem pronta e as anotações. */
+  to: string
 }
 
-function Card({ label, value, hint, tone, onClick }: CardProps) {
+function Card({ label, value, hint, tone, to }: CardProps) {
   const color = tone === 'amber' ? 'text-amber-200' : tone === 'red' ? 'text-red-300' : 'text-zinc-50'
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="kpi-card cursor-pointer text-left transition-colors hover:border-amber-400/60"
-      title="Ver a lista"
-    >
+    <Link to={to} className="kpi-card cursor-pointer text-left transition-colors hover:border-amber-400/60" title="Abrir na Recuperação">
       <p className="section-label">{label}</p>
       <p className={`mt-0.5 text-lg font-semibold ${color}`}>{formatNumber(value)}</p>
       <p className="mt-0.5 text-[11px] text-zinc-500">{hint}</p>
-    </button>
+      <p className="mt-1 text-[11px] font-semibold text-amber-200">
+        Abrir na Recuperação <i className="fa-solid fa-arrow-right" aria-hidden="true" />
+      </p>
+    </Link>
   )
 }
 
 /** Pendências vindas dos eventos da Hotmart: quem gerou Pix/boleto e não pagou, carrinhos abandonados... */
-export function HotmartEventsPanel({ onOpen }: { onOpen: (group: EventGroup) => void }) {
+export function HotmartEventsPanel() {
   const query = useQuery({
     queryKey: ['hotmart-events'],
     queryFn: () => fetchHotmartEvents(),
@@ -112,14 +46,7 @@ export function HotmartEventsPanel({ onOpen }: { onOpen: (group: EventGroup) => 
     )
   }
 
-  const { events, resumo } = query.data
-  const open = (key: string, eyebrow: string, list: HotmartEvent[]) =>
-    onOpen({ key, eyebrow, items: list.map((event) => eventToPurchase(event, eyebrow)) })
-
-  const pix = events.filter((event) => event.categoria === 'pix_boleto' && (event.situacao === 'pendente' || event.situacao === 'vencido'))
-  const carts = latestPerPerson(events.filter((event) => event.categoria === 'abandono' && event.situacao === 'em aberto'))
-  const canceled = events.filter((event) => event.categoria === 'cancelamento' && ['cancelada', 'atrasada', 'expirada'].includes(event.situacao ?? ''))
-  const refunds = events.filter((event) => event.categoria === 'reembolso')
+  const { resumo } = query.data
 
   return (
     <section className="space-y-2">
@@ -127,7 +54,7 @@ export function HotmartEventsPanel({ onOpen }: { onOpen: (group: EventGroup) => 
         <p className="section-label">Hotmart · pendências</p>
         <h3 className="section-title mt-1">Quem ainda pode virar venda</h3>
         <p className="mt-1 text-xs text-zinc-600">
-          Eventos da Hotmart registrados na planilha de tracking. Clique para ver a lista e chamar no WhatsApp.
+          Eventos da Hotmart registrados na planilha de tracking. Clique para abrir na Recuperação, com a mensagem pronta para chamar no WhatsApp.
         </p>
       </div>
       <div className="kpi-scroll kpi-grid-4">
@@ -142,14 +69,14 @@ export function HotmartEventsPanel({ onOpen }: { onOpen: (group: EventGroup) => 
                 ? `${resumo.pixBoleto.vencidos} vencido(s)?`
                 : 'nenhum em aberto'
           }
-          onClick={() => open('Pix e boletos pendentes', 'Boleto/Pix gerado', pix)}
+          to="/recuperacao?motivo=pix_boleto"
         />
         <Card
           label="Carrinhos abandonados"
           value={resumo.abandono.emAberto}
           tone="zinc"
           hint={`${formatNumber(resumo.abandono.recuperadas)} já compraram (saem da lista)`}
-          onClick={() => open('Carrinhos abandonados em aberto', 'Carrinho abandonado', carts)}
+          to="/recuperacao?motivo=abandono"
         />
         <Card
           label="Cancelamentos e atrasos"
@@ -162,14 +89,14 @@ export function HotmartEventsPanel({ onOpen }: { onOpen: (group: EventGroup) => 
           ]
             .filter(Boolean)
             .join(' · ') || 'nenhum'}
-          onClick={() => open('Cancelamentos e atrasos', 'Cancelamento ou atraso', canceled)}
+          to="/recuperacao?motivo=cancelamento"
         />
         <Card
           label="Reembolsos e chargebacks"
           value={resumo.reembolsos.total}
           tone={resumo.reembolsos.total > 0 ? 'red' : 'zinc'}
           hint={resumo.reembolsos.total > 0 ? 'atenção' : 'nenhum'}
-          onClick={() => open('Reembolsos e chargebacks', 'Reembolso ou chargeback', refunds)}
+          to="/recuperacao?motivo=reembolso"
         />
       </div>
     </section>
