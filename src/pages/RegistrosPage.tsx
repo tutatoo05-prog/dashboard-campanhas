@@ -14,6 +14,10 @@ import { ExportCsvModal } from '@/components/registros/ExportCsvModal.tsx'
 import { agruparRegistros, apareceTexto, campanhaDe, STATUS_ROTULO, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import type { RegistroTab } from '@/types'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
+import { ExplorarRegistros } from '@/components/registros/ExplorarRegistros.tsx'
+import { useSearchParams } from 'react-router-dom'
+import { FiltroRegras } from '@/components/filtros/FiltroRegras.tsx'
+import { aplicarRegras, regraCompleta, type Regra } from '@/lib/filtros.ts'
 
 const PAGE_SIZE = 200
 
@@ -142,6 +146,8 @@ export default function RegistrosPage() {
   const [fSituacao, setFSituacao] = useState('')
   const [fPeriodo, setFPeriodo] = useState<'' | 'hoje' | '7d' | '30d'>('')
   const [soNovos, setSoNovos] = useState(false)
+  /** Filtros por regra ("é" / "não é" / contém...), além dos seletores rápidos. */
+  const [regras, setRegras] = useState<Regra[]>([])
   const [visible, setVisible] = useState(PAGE_SIZE)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -236,7 +242,7 @@ export default function RegistrosPage() {
     const term = search.trim().toLowerCase()
     const dias = fPeriodo === 'hoje' ? 1 : fPeriodo === '7d' ? 7 : fPeriodo === '30d' ? 30 : 0
     const desde = dias ? Date.now() - dias * 86_400_000 : 0
-    return grouped
+    return aplicarRegras(grouped, regras)
       .filter((record) => {
         if (term && !record.nome.toLowerCase().includes(term) && ![record.email, record.telefone, record.campanha, record.criativo].some((value) => value?.toLowerCase().includes(term))) return false
         if (fOrigem && (record.canal || 'Sem rastreamento') !== fOrigem) return false
@@ -247,14 +253,14 @@ export default function RegistrosPage() {
         return true
       })
       .sort((a, b) => (b.data || '').localeCompare(a.data || ''))
-  }, [grouped, search, fOrigem, fCampanha, fSituacao, fPeriodo, soNovos, agora])
+  }, [grouped, regras, search, fOrigem, fCampanha, fSituacao, fPeriodo, soNovos, agora])
 
   const totalRecords = records.length
   const rowsInScope = useMemo(() => grouped.reduce((soma, person) => soma + person.historico.length, 0), [grouped])
   const totalUnique = people.length
   const failedTabs = tabs.filter((tab) => tab.error)
   const selectedInfo = tabs.find((tab) => tabKey(tab) === selectedTab)
-  const filtersActive = Boolean(selectedTab || search || fOrigem || fCampanha || fSituacao || fPeriodo || soNovos)
+  const filtersActive = Boolean(selectedTab || search || fOrigem || fCampanha || fSituacao || fPeriodo || soNovos || regras.some(regraCompleta))
 
   const groupMerged = useMemo(() => {
     if (!group) return []
@@ -274,6 +280,7 @@ export default function RegistrosPage() {
     setFSituacao('')
     setFPeriodo('')
     setSoNovos(false)
+    setRegras([])
     setVisible(PAGE_SIZE)
   }
 
@@ -289,8 +296,27 @@ export default function RegistrosPage() {
     }
   }
 
-  // Lista inteira: a tabela cresce na própria página, com todas as linhas e sem a caixa de rolagem.
-  const [listaCheia, setListaCheia] = useState(false)
+  // Lista inteira = "Modo avançado" em tela cheia (estilo YouTube Analytics). Fica no endereço (?avancado=1),
+  // então o botão Voltar do navegador fecha a tela.
+  const [params, setParams] = useSearchParams()
+  const avancadoAberto = params.get('avancado') === '1'
+  function abrirAvancado() {
+    setParams((atual) => {
+      const novo = new URLSearchParams(atual)
+      novo.set('avancado', '1')
+      return novo
+    })
+  }
+  function fecharAvancado() {
+    setParams(
+      (atual) => {
+        const novo = new URLSearchParams(atual)
+        novo.delete('avancado')
+        return novo
+      },
+      { replace: true },
+    )
+  }
 
   // Ao filtrar, leva a pessoa até o resultado; ao limpar, devolve ela para o quadro de abas.
   const abaAnterior = useRef('')
@@ -552,13 +578,12 @@ export default function RegistrosPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => setListaCheia((atual) => !atual)}
-                  aria-pressed={listaCheia}
-                  title={listaCheia ? 'Voltar para a caixa com rolagem' : 'Mostrar a lista inteira, em altura cheia'}
+                  onClick={abrirAvancado}
+                  title="Abrir a lista inteira em tela cheia, com gráfico e colunas para ordenar"
                   className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
                 >
-                  <i className={`fa-solid ${listaCheia ? 'fa-compress' : 'fa-arrows-up-down'} mr-1.5`} />
-                  {listaCheia ? 'Lista compacta' : 'Lista inteira'}
+                  <i className="fa-solid fa-up-right-and-down-left-from-center mr-1.5" />
+                  Lista inteira
                 </button>
               </div>
             </div>
@@ -672,7 +697,20 @@ export default function RegistrosPage() {
               )}
             </div>
 
-            <div className={listaCheia ? 'overflow-x-auto' : 'overflow-auto md:max-h-[560px]'}>
+            <div className="registros-regras" aria-label="Mais filtros">
+              <span className="registros-regras-rotulo">Mais filtros</span>
+              <FiltroRegras
+                layout="linha"
+                pessoas={grouped}
+                regras={regras}
+                onChange={(novas) => {
+                  setRegras(novas)
+                  setVisible(PAGE_SIZE)
+                }}
+              />
+            </div>
+
+            <div className="overflow-auto md:max-h-[560px]">
               <table className="data-table data-table-brief data-table-fit registros-tabela">
                 <colgroup>
                   <col style={{ width: '17%' }} />
@@ -695,7 +733,7 @@ export default function RegistrosPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(listaCheia ? filtered : filtered.slice(0, visible)).map((record, index) => (
+                  {filtered.slice(0, visible).map((record, index) => (
                     <tr
                       key={`${tabKey(record)}-${index}`}
                       onClick={() => setSelected(record)}
@@ -759,7 +797,7 @@ export default function RegistrosPage() {
                 </tbody>
               </table>
             </div>
-            {!listaCheia && filtered.length > visible && (
+            {filtered.length > visible && (
               <div className="border-t border-zinc-800/60 p-3 text-center">
                 <button
                   type="button"
@@ -772,6 +810,10 @@ export default function RegistrosPage() {
             )}
           </section>
         </>
+      )}
+
+      {avancadoAberto && !isLoading && (
+        <ExplorarRegistros pessoas={people} onClose={fecharAvancado} onOpenRecord={setSelected} />
       )}
 
       {exportOpen && <ExportCsvModal filename="registros.csv" records={filtered} onClose={() => setExportOpen(false)} />}
