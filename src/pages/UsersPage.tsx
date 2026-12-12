@@ -7,18 +7,13 @@ import { useAuthStore } from '@/store/authStore.ts'
 import { formatNumber } from '@/lib/format.ts'
 import type { Cargo, ManagedUser } from '@/types'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
+import { formatDateOnly as formatDate } from '@/lib/format.ts'
 
 const CARGO_LABELS: Record<Cargo, string> = {
   admin: 'Administrador',
   usuario: 'Usuário',
 }
 
-function formatDate(value: string | null): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' })
-}
 
 export default function UsersPage() {
   const queryClient = useQueryClient()

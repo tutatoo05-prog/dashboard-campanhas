@@ -5,6 +5,7 @@ import { formatCurrency } from '@/lib/format.ts'
 import { dataRelativa, whatsappDe } from '@/lib/leadsAnalytics.ts'
 import type { CasoRecuperacao, MotivoRecuperacao } from '@/services/recuperacaoService.ts'
 import type { LeadNota, SituacaoContato } from '@/types'
+import { primeiroNome } from '@/lib/contato.ts'
 
 export const MOTIVO_ROTULO: Record<MotivoRecuperacao, string> = {
   abandono: 'Carrinho abandonado',
@@ -20,10 +21,6 @@ export const CONTATO_ROTULO: Record<SituacaoContato, string> = {
   sem_interesse: 'Sem interesse',
 }
 
-function primeiroNome(nome: string): string {
-  const n = nome.trim().split(/\s+/)[0] ?? ''
-  return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : ''
-}
 
 /** Mensagem pronta para abrir a conversa no WhatsApp, de acordo com o motivo. */
 export function mensagemDeRecuperacao(caso: CasoRecuperacao): string {

@@ -3,6 +3,7 @@ import { query } from './db.js'
 import { getSaoPauloClock } from './clock.js'
 import { normalizeParams, RULE_TYPES } from './rulesEval.js'
 import { runRulesEvaluation } from './rules.js'
+import { sendJsonSemCache as sendJson } from './http.js'
 
 /**
  * Central de Ações v2 (só admin): adiar, atribuir, histórico de "feito", regras e avisos.
@@ -21,13 +22,6 @@ import { runRulesEvaluation } from './rules.js'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_SNOOZE_MS = 60 * 24 * 60 * 60 * 1000
 const MAX_RULES = 30
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(payload))
-}
 
 class HttpError extends Error {
   constructor(status, message, code) {

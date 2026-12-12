@@ -3,16 +3,11 @@ import { sincronizarClube } from './sync.js'
 import { appUrl, statusDaConfiguracao } from './config.js'
 import { redirectGoogle } from './youtube.js'
 import { redirectDiscord } from './discord.js'
+import { sendJson } from '../http.js'
 
 // Painel do clube (só admin; a trava de cargo está no middleware):
 //   GET  /api/clube              → o que falta configurar, números, evolução e a lista de membros
 //   POST /api/clube/sincronizar  → lê as fontes agora (Essentials, YouTube) e acerta os cargos do Discord
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
 
 export async function handleClubeRequest(req, res, env, deps = {}) {
   const repo = deps.repo ?? repoPadrao

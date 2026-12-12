@@ -11,6 +11,7 @@ import {
 } from '@/services/liveService.ts'
 import type { LiveStatus, LiveWindow } from '@/types'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
+import { formatDateTime as formatDate } from '@/lib/format.ts'
 
 const DAYS = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado']
 const NEW_WINDOW: LiveWindow = { day: 3, start: '20:00', end: '22:00' }
@@ -28,19 +29,6 @@ const SOURCE_LABELS: Record<string, string> = {
   sistema: 'Automático',
 }
 
-function formatDate(value: string | null | undefined): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Sao_Paulo',
-  })
-}
 
 function describeSources(status: LiveStatus): string {
   const sources = status.desired?.sources ?? []

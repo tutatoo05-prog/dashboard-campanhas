@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { apareceTexto, STATUS_ROTULO, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import { formatNumber } from '@/lib/format.ts'
 import { exportCsv } from '@/lib/csv.ts'
+import { formatDateTime as formatDate } from '@/lib/format.ts'
 
 interface Coluna {
   id: string
@@ -9,19 +10,6 @@ interface Coluna {
   valor: (record: RegistroAgrupado) => string | number | null | undefined
 }
 
-function formatDate(value: string): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Sao_Paulo',
-  })
-}
 
 const COLUNAS: Coluna[] = [
   { id: 'planilha', titulo: 'Planilha', valor: (r) => r.planilha },

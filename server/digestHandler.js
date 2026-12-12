@@ -1,10 +1,5 @@
 import { buildAndSendDigest, buildDigest, resolveDigestPeriod, resolveDigestSlot } from './digest.js'
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
+import { sendJson } from './http.js'
 
 function readQuery(req) {
   const url = new URL(req.url, 'http://localhost')

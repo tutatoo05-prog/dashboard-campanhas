@@ -10,12 +10,7 @@ import { corrigirEmail, ErroCorrecao, registrarEnvio } from './corrigirEmail.js'
 import { rodarAgora } from './scheduler.js'
 import { configuracaoFaltando, verificarConexoes } from './verificacao.js'
 import { emailsDaPessoa, emailsDoTipo, painelEmails } from '../emails/painel.js'
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
+import { sendJson } from '../http.js'
 
 /** Acesso criado na mão na plataforma: fecha o evento como feito, guardando que foi manual. */
 function resolverEventoManual(env, id) {

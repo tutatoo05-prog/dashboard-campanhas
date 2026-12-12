@@ -6,6 +6,7 @@ import { useMascotStore } from '@/store/mascotStore.ts'
 import { useTourStore } from '@/store/tourStore.ts'
 import { formatCurrency } from '@/lib/format.ts'
 import type { Lead, Purchase } from '@/types'
+import { primeiroNome } from '@/lib/contato.ts'
 
 const POLL_MS = 90_000
 /** Acima disso é carga em lote (backfill), não vale comemorar uma a uma. */
@@ -19,10 +20,6 @@ function leadKey(l: Lead) {
   return `${l.email ?? ''}|${l.created_at ?? l.data ?? ''}`
 }
 
-function firstName(name?: string) {
-  const first = (name ?? '').trim().split(/\s+/)[0]
-  return first ? first.charAt(0).toUpperCase() + first.slice(1).toLowerCase() : 'Alguém'
-}
 
 /** O Tatu não interrompe tour nem balão com botões; nesse caso o evento fica pro próximo ciclo. */
 function busy(): boolean {
@@ -79,7 +76,7 @@ export function useMascotEvents({ active, admin }: { active: boolean; admin: boo
       if (sales.length === 1) {
         const [sale] = sales
         const value = sale.valor ? ` · ${formatCurrency(sale.valor)}` : ''
-        store.say(`Venda nova! ${firstName(sale.nome)}${sale.curso ? ` levou ${sale.curso}` : ''}${value}.`, {
+        store.say(`Venda nova! ${(primeiroNome(sale.nome) || 'Alguém')}${sale.curso ? ` levou ${sale.curso}` : ''}${value}.`, {
           pose: 'cheer',
           afterPose: 'idle',
         })

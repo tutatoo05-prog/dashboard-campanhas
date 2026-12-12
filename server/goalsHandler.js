@@ -1,11 +1,6 @@
 import { readRequestBody } from './readBody.js'
 import { query } from './db.js'
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
+import { sendJson } from './http.js'
 
 function toGoal(row) {
   if (!row) return null

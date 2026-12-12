@@ -18,6 +18,7 @@ import {
 } from './playerConfig.js'
 import { readRequestBody } from './readBody.js'
 import { handleRetencaoRequest } from './videosRetencao.js'
+import { sendJson } from './http.js'
 
 // Só as linhas de vídeo e de visita da aba "Eventos (todos)" (coluna B = evento): o Google filtra do lado dele,
 // em vez de baixar as ~5.500 linhas e 61 colunas a cada leitura.
@@ -25,12 +26,6 @@ const ABA_EVENTOS = 'Eventos (todos)'
 const CONSULTA = "select * where B starts with 'video_' or B = 'visita'"
 const CACHE_MS = 5 * 60_000
 const PERIODOS = new Set([1, 7, 30, 90, 0])
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
 
 function lerEventos() {
   return comCache('videos|eventos', CACHE_MS, async () => {

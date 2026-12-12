@@ -7,6 +7,7 @@ import { query } from './db.js'
 import { loadHotmartEvents, ehParcelaSeguinte, rotuloDoEvento } from './hotmartEvents.js'
 import { criarIdentidades, produtoParecido } from './pessoas.js'
 import { chavesDoContato } from './registrosApagados.js'
+import { sendJsonSemCache as enviarJson } from './http.js'
 
 /** Motivo do caso, na ordem em que aparece nas abas. */
 export const MOTIVOS = ['abandono', 'pix_boleto', 'cancelamento', 'reembolso']
@@ -243,13 +244,6 @@ export function resumir(casos, agora = Date.now()) {
     porMotivo,
     produtos: [...produtos.values()].sort((a, b) => b.abertos - a.abertos).slice(0, 8),
   }
-}
-
-function enviarJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(payload))
 }
 
 /** GET /api/recuperacao */

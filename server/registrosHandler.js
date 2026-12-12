@@ -10,6 +10,7 @@ import { importarHistorico, situacaoDaImportacao } from './importarPlanilhas.js'
 import { cleanEmail, registroDeEvento, resolveCampaign, resolveChannel } from './registrosUtil.js'
 import { PROJETOS, TIPOS, classificar } from './projetos/catalogo.js'
 import { garantirEsquemaDeLeads } from './projetos/esquema.js'
+import { sendJsonSemCache as sendJson } from './http.js'
 
 const GRUPO_HOTMART = 'Hotmart'
 const ABAS_HOTMART = [
@@ -19,13 +20,6 @@ const ABAS_HOTMART = [
   { nome: 'Cancelamentos e atrasos', categoria: 'cancelamento' },
   { nome: 'Reembolsos e chargebacks', categoria: 'reembolso' },
 ]
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(payload))
-}
 
 const ultimos11 = (telefone) => String(telefone ?? '').replace(/\D/g, '').slice(-11)
 

@@ -2,6 +2,7 @@ import { getAdAccounts, graphGet, normalizeAccountId, parseAllowedAccountIds } f
 import { limparCache } from './cacheCurto.js'
 import { readRequestBody } from './readBody.js'
 import { query } from './db.js'
+import { sendJsonSemCache as sendJson } from './http.js'
 
 /**
  * Alterações na Meta feitas pelo painel (só admin; o middleware já barra POST de quem não é).
@@ -14,13 +15,6 @@ import { query } from './db.js'
 
 const GRAPH_BASE = 'https://graph.facebook.com/v21.0'
 const CAMPAIGN_ID_RE = /^\d{5,25}$/
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(payload))
-}
 
 class MetaWriteError extends Error {
   constructor(message, status = 502) {

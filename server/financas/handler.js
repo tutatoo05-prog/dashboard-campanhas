@@ -6,12 +6,7 @@ import { linhaValida, mesValido } from './linhas.js'
 import { montarResumo } from './resumo.js'
 import { cotacoesAoVivo } from './cambio.js'
 import { estadoDasFontes, sincronizar, ultimaSync } from './sync.js'
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
+import { sendJson } from '../http.js'
 
 async function lerCorpo(req) {
   try {

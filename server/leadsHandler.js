@@ -2,12 +2,7 @@ import { query } from './db.js'
 import { readRequestBody } from './readBody.js'
 import { garantirEsquemaDeLeads } from './projetos/esquema.js'
 import { chavesDoContato } from './registrosApagados.js'
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
+import { sendJson } from './http.js'
 
 /** Situações de contato que a equipe pode marcar na gaveta da pessoa. */
 export const SITUACOES_CONTATO = ['novo', 'chamado', 'respondeu', 'sem_interesse']

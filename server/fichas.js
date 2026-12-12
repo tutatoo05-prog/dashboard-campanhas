@@ -3,17 +3,12 @@ import { readRequestBody } from './readBody.js'
 import { TIPOS_ESCOLHIVEIS } from '../src/lib/campaignType.js'
 import { isAdmin } from './roles.js'
 import { limparCache } from './cacheCurto.js'
+import { sendJson } from './http.js'
 
 /**
  * Ficha da campanha: o que o usuário confirmou (ou corrigiu) sobre ela. O que não estiver aqui o dash
  * descobre sozinho (src/lib/campaignType.js). Tabela campaign_profiles (db/schema.sql).
  */
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
 
 /** Mapa campaign_id -> { tipo, metaCusto } da conta. Se a tabela ainda não existe, devolve vazio. */
 export async function listarFichas(env, accountId) {

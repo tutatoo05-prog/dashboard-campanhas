@@ -1,15 +1,9 @@
 import { readRequestBody } from './readBody.js'
 import { query } from './db.js'
 import { ROLES } from './roles.js'
+import { sendJsonSemCache as sendJson } from './http.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(payload))
-}
 
 function toUser(row) {
   return {

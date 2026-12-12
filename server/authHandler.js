@@ -16,17 +16,12 @@ import { avisarCadastroPendente } from './aprovacaoTelegram.js'
 import { enviarTelegram } from './alertas.js'
 import { emailDomainExists, isValidEmailFormat } from './emailValidation.js'
 import { atualizarPerfil, senhaForte as isStrongPassword, trocarSenha } from './perfil.js'
+import { sendJson } from './http.js'
 
 const RESET_TOKEN_TTL_MS = 30 * 60 * 1000
 
 function isEmail(value) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
-}
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
 }
 
 function toPublicUser(row) {

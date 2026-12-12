@@ -8,6 +8,7 @@ import { formatCurrency } from '@/lib/format.ts'
 import { whatsappLink } from '@/lib/buyerLeads.ts'
 import { fetchEmailsDaPessoa, reenviarBoasVindas, type EmailItem } from '@/services/acessosService.ts'
 import { CorrigirEmailDialog } from './CorrigirEmailDialog.tsx'
+import { chaveTelefone as digitsKey } from '@/lib/contato.ts'
 
 interface RegistroModalProps {
   record: RegistroAgrupado
@@ -20,10 +21,6 @@ interface RegistroModalProps {
   onApagar?: () => void | Promise<void>
 }
 
-function digitsKey(value: unknown): string {
-  const digits = String(value ?? '').replace(/\D/g, '')
-  return digits.length >= 10 ? digits.slice(-10) : ''
-}
 
 function formatMoment(iso?: string): string {
   if (!iso) return '—'

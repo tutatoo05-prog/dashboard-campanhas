@@ -1,13 +1,8 @@
 import { readRequestBody } from './readBody.js'
+import { sendJson } from './http.js'
 
 const DEFAULT_WEBHOOK_URL =
   'https://n8n.tuzinho.app/webhook/relatorio-campanhas'
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
 
 function extractReportContent(data) {
   if (!data) return null

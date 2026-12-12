@@ -1,4 +1,5 @@
 import type { Lead, Purchase } from '@/types'
+import { chaveTelefone as phoneKey } from './contato.ts'
 
 function onlyDigits(value: unknown): string {
   return String(value ?? '').replace(/\D/g, '')
@@ -8,11 +9,6 @@ function normalizeEmail(value: unknown): string {
   return String(value ?? '').trim().toLowerCase()
 }
 
-/** Telefone comparável: os 10 últimos dígitos (ignora 55 e o 9 a mais não importa para o DDD+número). */
-function phoneKey(value: unknown): string {
-  const digits = onlyDigits(value)
-  return digits.length >= 10 ? digits.slice(-10) : ''
-}
 
 function timeOf(value?: string): number {
   const time = value ? new Date(value).getTime() : NaN

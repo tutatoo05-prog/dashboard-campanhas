@@ -13,14 +13,9 @@ import { chamar, telegramConfigurado } from './alertas.js'
 import { query } from './db.js'
 import { readRequestBody } from './readBody.js'
 import { decidirPedido } from './senhaPedidos.js'
+import { sendJson as enviarJson } from './http.js'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-
-function enviarJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
 
 function postJson(corpo) {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }

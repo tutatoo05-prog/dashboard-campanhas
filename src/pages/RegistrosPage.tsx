@@ -18,6 +18,7 @@ import { ExplorarRegistros } from '@/components/registros/ExplorarRegistros.tsx'
 import { useSearchParams } from 'react-router-dom'
 import { FiltroRegras } from '@/components/filtros/FiltroRegras.tsx'
 import { aplicarRegras, regraCompleta, type Regra } from '@/lib/filtros.ts'
+import { formatDateTime as formatDate } from '@/lib/format.ts'
 
 const PAGE_SIZE = 200
 
@@ -73,19 +74,6 @@ function formatDateShort(value: string): string {
   })
 }
 
-function formatDate(value: string): string {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return date.toLocaleString('pt-BR', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Sao_Paulo',
-  })
-}
 
 function rolarPara(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })

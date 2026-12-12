@@ -1,4 +1,5 @@
 import type { Registro } from '@/types'
+import { chaveEmail, chaveTelefone } from './contato.ts'
 
 export type CategoriaEvento = 'venda' | 'pix_boleto' | 'abandono' | 'cancelamento' | 'reembolso'
 
@@ -42,11 +43,11 @@ function time(record: Registro): number {
 
 function chavesDe(record: Registro): string[] {
   const chaves: string[] = []
-  const email = record.email.trim().toLowerCase()
+  const email = chaveEmail(record.email)
   if (email) chaves.push(`e:${email}`)
-  const digitos = record.telefone.replace(/\D/g, '')
   // Últimos 10 dígitos: iguala "5563992125838", "63992125838" e "(63) 99212-5838".
-  if (digitos.length >= 10) chaves.push(`p:${digitos.slice(-10)}`)
+  const telefone = chaveTelefone(record.telefone)
+  if (telefone) chaves.push(`p:${telefone}`)
   if (!chaves.length) {
     const nome = record.nome.trim().toLowerCase()
     if (nome) chaves.push(`n:${nome}`)
@@ -213,10 +214,10 @@ export function pessoasDeRegistros(records: Registro[]): RegistroAgrupado[] {
 
 function chavesDoContato(contato: { email?: string | null; telefone?: string | null }): string[] {
   const chaves: string[] = []
-  const email = String(contato.email ?? '').trim().toLowerCase()
+  const email = chaveEmail(contato.email)
   if (email) chaves.push(`e:${email}`)
-  const digitos = String(contato.telefone ?? '').replace(/\D/g, '')
-  if (digitos.length >= 10) chaves.push(`p:${digitos.slice(-10)}`)
+  const telefone = chaveTelefone(contato.telefone)
+  if (telefone) chaves.push(`p:${telefone}`)
   return chaves
 }
 

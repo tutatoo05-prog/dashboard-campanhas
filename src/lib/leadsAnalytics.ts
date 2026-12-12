@@ -1,6 +1,8 @@
 import type { Lead, LeadNota, Purchase } from '@/types'
 import { acharPessoa, categoriaDe, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import { originLabel } from '@/lib/leadOrigins.ts'
+import { chaveEmail as normalizarEmail, chaveTelefone as telefone10 } from './contato.ts'
+export { normalizarEmail, telefone10 }
 
 /**
  * Contas da tela Leads: cruza cada lead com as compras e com os eventos da Hotmart (Pix gerado, carrinho abandonado)
@@ -53,14 +55,7 @@ export interface LeadRico {
   uf: string
 }
 
-export function normalizarEmail(valor: unknown): string {
-  return String(valor ?? '').trim().toLowerCase()
-}
 
-export function telefone10(valor: unknown): string {
-  const digitos = String(valor ?? '').replace(/\D/g, '')
-  return digitos.length >= 10 ? digitos.slice(-10) : ''
-}
 
 function momentoDe(lead: Lead): number {
   if (lead.created_at) {

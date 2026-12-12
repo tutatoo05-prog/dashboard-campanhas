@@ -17,15 +17,9 @@ import {
   saveSettings,
   withLiveLock,
 } from './live.js'
+import { sendJsonSemCache as sendJson } from './http.js'
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)$/
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(payload))
-}
 
 function iso(date) {
   return date ? date.toISOString() : null

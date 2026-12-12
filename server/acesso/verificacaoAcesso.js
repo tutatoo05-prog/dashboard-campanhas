@@ -6,6 +6,7 @@ import { htmlBoasVindasComLink } from './motor.js'
 import { ASSUNTO_NOVO_LINK, mascararEmail } from './novoLink.js'
 import { emailValido, telefoneWhatsapp, whatsappValido } from './regras.js'
 import { v2Configurado } from './telwayV2.js'
+import { sendJsonSemCache as enviarJson } from '../http.js'
 
 /**
  * Verificação do acesso depois da compra aprovada (só quem foi liberado pela API V2 e recebeu o link de senha):
@@ -336,13 +337,6 @@ function segredoConfere(esperado, recebido) {
   const a = Buffer.from(String(esperado ?? ''))
   const b = Buffer.from(String(recebido ?? ''))
   return a.length > 0 && a.length === b.length && timingSafeEqual(a, b)
-}
-
-function enviarJson(res, status, corpo) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(corpo))
 }
 
 /** POST /api/whatsapp-resposta: webhook da Evolution (instância dos alunos). Protegido por EVOLUTION_WEBHOOK_SEGREDO. */

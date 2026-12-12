@@ -301,12 +301,8 @@ table tbody tr { border-bottom-style: dashed; }
 .fx-sec { font-size: 0.6rem; font-weight: 900; letter-spacing: 0.3em; text-transform: uppercase; color: var(--muted); display: flex; align-items: center; gap: 8px; margin: 10px 4px 4px; }
 .fx-sec::after { content: ''; flex: 1; border-top: 2px dashed rgba(21, 17, 13, 0.4); }
 .fx-mi { display: flex; align-items: center; gap: 12px; padding: 5px 6px; border-radius: 14px; font-weight: 800; font-size: 0.92rem; color: var(--ink); position: relative; transition: transform 0.18s ease; }
-.fx-bd { width: 46px; height: 46px; border-radius: 50%; background: var(--paper); border: 3px solid var(--line); display: grid; place-items: center; box-shadow: 3px 3px 0 var(--shade); flex: none; transition: transform 0.2s, background 0.2s; }
-.fx-bd svg { width: 30px; height: 30px; }
 .fx-mi:hover { transform: translateX(5px) rotate(-1.2deg); }
-.fx-mi:hover .fx-bd { background: var(--y); }
 .fx-lb { padding: 0 3px; }
-.fx-mi-active .fx-bd { background: var(--o); transform: rotate(-9deg) scale(1.1); }
 .fx-mi-active .fx-lb { background: linear-gradient(transparent 52%, var(--y) 52%, var(--y) 90%, transparent 90%); }
 .fx-mi-active::after { content: '★'; position: absolute; right: 8px; top: 50%; margin-top: -11px; font-size: 1.1rem; animation: fx-a3 2.4s ease-in-out infinite; }
 

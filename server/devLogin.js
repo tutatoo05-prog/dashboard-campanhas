@@ -1,17 +1,12 @@
 import { query } from './db.js'
 import { createSession, criarSessaoDev, setSessionCookie } from './session.js'
+import { sendJson } from './http.js'
 
 /** Endereços do próprio computador. Usa o socket, nunca o X-Forwarded-For (que qualquer um pode inventar). */
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1'])
 
 /** Usado quando o banco local não responde: dá para navegar pelas telas, só que sem dados. */
 const ADMIN_OFFLINE = { id: 0, nome: 'Admin (dev)', email: 'dev@localhost', usuario: 'dev', ativo: true, cargo: 'admin', avatar: null }
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
 
 function publico(row) {
   return { id: row.id, nome: row.nome, email: row.email, usuario: row.usuario, cargo: row.cargo, avatar: row.avatar ?? null }

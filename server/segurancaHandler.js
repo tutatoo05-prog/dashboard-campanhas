@@ -12,12 +12,7 @@ import { telegramConfigurado } from './alertas.js'
 import { avisarProblema } from './acesso/integracoes.js'
 import { estadoDoTokenMeta } from './vigiaMeta.js'
 import { modoAcesso } from './acesso/motor.js'
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
-}
+import { sendJson } from './http.js'
 
 const SENHA_BACKUP_MINIMA = 12
 

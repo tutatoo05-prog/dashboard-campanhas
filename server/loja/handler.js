@@ -1,5 +1,6 @@
 import { readRequestBody } from '../readBody.js'
 import { enviarEmail } from '../acesso/integracoes.js'
+import { sendJsonSemCache as sendJson } from '../http.js'
 
 /**
  * Página "Tuzinho Store" do dash. Este servidor é a ponte: o navegador fala com /api/loja e este arquivo repassa para
@@ -16,13 +17,6 @@ const GET_ACOES = new Set(['overview', 'orders', 'order', 'catalog', 'finance'])
 const POST_ACOES = new Set(['ship', 'prepare', 'delivered', 'cancel', 'refund', 'note', 'availability', 'cpf'])
 const GET_CAMPOS = ['a', 'n', 'status', 'q', 'limit', 'month']
 const POST_CAMPOS = ['a', 'n', 'tracking', 'carrier', 'service', 'text', 'sku', 'active']
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(payload))
-}
 
 export function lojaConfigurada(env) {
   return Boolean(String(env.LOJA_API_URL ?? '').trim() && String(env.LOJA_ADMIN_KEY ?? '').trim())

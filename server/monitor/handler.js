@@ -1,11 +1,5 @@
 import { montarResumo, rodarChecagens, garantirTabela } from './monitor.js'
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.setHeader('Cache-Control', 'no-store')
-  res.end(JSON.stringify(payload))
-}
+import { sendJsonSemCache as sendJson } from '../http.js'
 
 /** GET /api/monitor (resumo) · POST /api/monitor/verificar (confere agora). Só admin: a regra está no middleware. */
 export async function handleMonitorRequest(req, res, env) {

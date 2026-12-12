@@ -1,5 +1,6 @@
 import { query } from './db.js'
 import { comCache, limparCache } from './cacheCurto.js'
+import { sendJson } from './http.js'
 
 // Configuração do player da VSL (pages/player do projeto "produtos"). O player pergunta aqui, ao carregar, como se
 // comportar; se o dash não responder em ~1,5 s ele usa o padrão embutido, então a venda nunca depende do dash.
@@ -271,13 +272,6 @@ export async function handlePaginaConfigRequest(req, res, env) {
     // a página tem o padrão embutido: um erro aqui só faz ela seguir com ele
     return sendJson(res, 502, { error: 'Configuração indisponível.' }, cors)
   }
-}
-
-function sendJson(res, status, payload, extras = {}) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  for (const [nome, valor] of Object.entries(extras)) res.setHeader(nome, valor)
-  res.end(JSON.stringify(payload))
 }
 
 /**

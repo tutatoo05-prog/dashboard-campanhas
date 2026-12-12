@@ -3,6 +3,7 @@ import { query } from './db.js'
 import { modoAcesso } from './acesso/motor.js'
 import { inserirEvento } from './acesso/repo.js'
 import { rodarAgora } from './acesso/scheduler.js'
+import { sendJson } from './http.js'
 
 // Eventos que a liberação de acesso trata; os demais ficam gravados só para consulta.
 export const EVENTOS_DE_ACESSO = new Set(['PURCHASE_APPROVED', 'PURCHASE_OUT_OF_SHOPPING_CART', 'PURCHASE_DELAYED', 'PURCHASE_REFUNDED', 'PURCHASE_BILLET_PRINTED', 'PURCHASE_EXPIRED'])
@@ -14,12 +15,6 @@ export function estatisticasDoWebhook() {
 }
 export function zerarEstatisticasDoWebhook() {
   Object.assign(estatisticas, { recusadas: 0, ultimaRecusaEm: null, aceitas: 0, ultimaAceitaEm: null })
-}
-
-function sendJson(res, status, payload) {
-  res.statusCode = status
-  res.setHeader('Content-Type', 'application/json')
-  res.end(JSON.stringify(payload))
 }
 
 function getProvidedHottok(req) {

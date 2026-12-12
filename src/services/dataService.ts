@@ -1,7 +1,4 @@
-import { getDataForPeriod, PERIODS, LEVELS, OBJECTIVES } from '@/data/mockData.js'
 import type { AdAccountsResponse, InsightsData, Period } from '@/types'
-
-export { PERIODS, LEVELS, OBJECTIVES }
 
 const fetchOpts: RequestInit = { credentials: 'include' }
 
@@ -71,17 +68,4 @@ export async function fetchMetaInsights(
   }
 
   return response.json()
-}
-
-export function getMockData(
-  period: Period,
-  { since, until }: { since?: string | null; until?: string | null } = {},
-): InsightsData {
-  return {
-    ...getDataForPeriod(period, { since, until }),
-    source: 'mock',
-    account: null,
-    period,
-    ...(period === 'custom' ? { since, until } : {}),
-  }
 }
