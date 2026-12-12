@@ -18,11 +18,10 @@ import './leads.css'
 import './topnav.css'
 import './sidebar.css'
 import './explorador.css'
+import './apple.css'
 import '@/store/themeStore.ts'
-import { installPaperGrain } from '@/components/flash/paperGrain.ts'
 import App from './App.tsx'
 
-installPaperGrain()
 
 createRoot(document.getElementById('app')!).render(
   <StrictMode>

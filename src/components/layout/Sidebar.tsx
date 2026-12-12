@@ -10,12 +10,12 @@ import { UserMenu } from '@/components/layout/UserMenu.tsx'
 import { logout } from '@/services/authService.ts'
 import { Avatar } from '@/components/layout/Avatar.tsx'
 import { CONTATOS_PATHS } from '@/lib/contatos.ts'
-import { Sticker } from '@/components/flash/Sticker.tsx'
+import { AppIcon } from '@/components/layout/AppIcon.tsx'
 
 interface NavItem {
   to: string
   label: string
-  /** Nome do adesivo de tatuagem (ver components/flash/iconData.ts). */
+  /** Nome do ícone (ver components/layout/AppIcon.tsx). */
   icon: string
   end?: boolean
   adminOnly?: boolean
@@ -138,7 +138,7 @@ export default function Sidebar() {
       onClick={closeSidebarOnMobile}
       className={({ isActive }) => `fx-mi ${isActive || item.also?.includes(pathname) ? 'fx-mi-active' : ''}`}
     >
-      <Sticker name={item.icon} flat className="fx-stk" />
+      <AppIcon name={item.icon} />
       <span className="fx-lb">{item.label}</span>
     </NavLink>
   )
@@ -202,7 +202,7 @@ export default function Sidebar() {
               title="Admin"
               onClick={alternarAdmin}
             >
-              <Sticker name="tools" flat className="fx-stk" />
+              <AppIcon name="tools" />
               <span className="fx-lb">Admin</span>
               <i className={`fx-chev fa-solid ${adminAberto ? 'fa-chevron-up' : 'fa-chevron-down'}`} aria-hidden />
             </button>

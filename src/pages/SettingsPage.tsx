@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react'
 import { Link, NavLink, Navigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { PageHero } from '@/components/flash/PageHero.tsx'
-import { Sticker } from '@/components/flash/Sticker.tsx'
+import { AppIcon } from '@/components/layout/AppIcon.tsx'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
 import { CONFIG_SECTIONS, type ConfigSection } from '@/lib/navItems.ts'
 import { fetchSaude } from '@/services/segurancaService.ts'
@@ -121,9 +121,7 @@ export default function SettingsPage() {
         <nav ref={abasRef} className="cfg-side" aria-label="Seções de configurações">
           {CONFIG_SECTIONS.map((item) => (
             <NavLink key={item.id} to={`/config/${item.id}`} className={({ isActive }) => (isActive ? 'cfg-on' : '')}>
-              <span className="tn-ic">
-                <Sticker name={item.sticker} flat />
-              </span>
+              <AppIcon name={item.sticker} size="sm" />
               {item.label}
             </NavLink>
           ))}
