@@ -19,6 +19,7 @@ import './topnav.css'
 import './sidebar.css'
 import './explorador.css'
 import './apple.css'
+import './inicio.css'
 import '@/store/themeStore.ts'
 import App from './App.tsx'
 

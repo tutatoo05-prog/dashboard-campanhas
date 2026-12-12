@@ -1,0 +1,150 @@
+/* Início: resumo do período em quatro cartões, "Precisa de você" em lista estilo Ajustes, e o resto a um toque. */
+
+.ini-frase {
+  margin-top: 6px;
+  max-width: 46rem;
+  font-size: 1.02rem;
+  line-height: 1.45;
+  color: var(--ink);
+  opacity: 0.82;
+}
+.ini-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+.ini-outro { width: auto; min-width: 0; padding-block: 0.38rem; font-size: 0.8rem; color: var(--muted); }
+.ini-outro-on { color: var(--ink); border-color: var(--o); box-shadow: 0 0 0 3px color-mix(in srgb, var(--o) 22%, transparent); }
+.ini-contexto { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
+.ini-contexto select { font-size: 0.8rem; padding-block: 0.3rem; }
+.ini-conta { max-width: 260px; }
+.ini-conta-nome { font-weight: 600; color: var(--ink); }
+.ini-link {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.82rem; font-weight: 600; color: var(--o-text);
+  border-radius: 8px; padding: 4px 2px;
+  transition: opacity 0.2s var(--ease);
+}
+.ini-link:hover { opacity: 0.75; }
+.ini-aviso { display: flex; align-items: center; gap: 10px; padding: 14px 16px; font-size: 0.88rem; color: var(--bad); }
+
+/* ───── Resumo: quatro cartões grandes ───── */
+.ini-resumo { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1100px) { .ini-resumo { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+.ini-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 150px;
+  padding: 16px 16px 14px;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card, 18px);
+  box-shadow: var(--elev-1);
+  color: var(--ink);
+  transition: transform 0.25s var(--spring), box-shadow 0.25s var(--ease);
+}
+a.ini-tile:hover { transform: translateY(-2px); box-shadow: var(--elev-2); }
+a.ini-tile:active { transform: scale(0.985); }
+.ini-tile-head { display: flex; align-items: center; gap: 8px; }
+.ini-tile-ico, .ini-lista-ico {
+  display: inline-grid; place-items: center; flex: none;
+  width: 28px; height: 28px; border-radius: 8px;
+  color: #fff; font-size: 0.8rem;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ico) 80%, #fff), var(--ico) 60%, color-mix(in srgb, var(--ico) 85%, #000));
+  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.45), 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+.ini-tile-label { font-size: 0.86rem; font-weight: 600; color: var(--muted); }
+.ini-tile-go { margin-left: auto; font-size: 0.7rem; color: var(--muted); opacity: 0.6; transition: transform 0.2s var(--ease), opacity 0.2s; }
+a.ini-tile:hover .ini-tile-go { transform: translateX(2px); opacity: 1; }
+.ini-tile-value {
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 2.6vw, 2.15rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ini-tile-skel { display: block; height: 2rem; width: 70%; margin-top: 6px; border-radius: 8px; }
+.ini-tile-foot { display: flex; flex-direction: column; gap: 2px; margin-top: auto; position: relative; z-index: 1; }
+.ini-tile-sub { font-size: 0.76rem; color: var(--muted); }
+.ini-tile-spark { position: absolute; right: 12px; bottom: 14px; width: 42%; height: 34px; opacity: 0.85; pointer-events: none; }
+.ini-tile-spark svg { width: 100%; height: 100%; }
+.ini-tile:has(.ini-tile-spark) .ini-tile-foot { padding-right: 46%; }
+.ini-delta { display: inline-flex; align-items: center; gap: 4px; font-size: 0.76rem; font-weight: 700; color: var(--muted); }
+.ini-delta i { font-size: 0.62rem; }
+.ini-delta-note { font-weight: 500; }
+.ini-delta-good { color: var(--good); }
+.ini-delta-bad { color: var(--bad); }
+.ini-delta-good .ini-delta-note, .ini-delta-bad .ini-delta-note { color: var(--muted); }
+
+/* ───── Precisa de você + meta do mês ───── */
+.ini-duas { display: grid; gap: 16px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.ini-duas > * { min-width: 0; }
+@media (min-width: 1100px) { .ini-duas { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); } }
+.ini-pend { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ini-sec-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.ini-badge {
+  min-width: 26px; height: 26px; padding: 0 8px; border-radius: 999px;
+  display: inline-grid; place-items: center;
+  background: var(--r); color: #fff; font-size: 0.8rem; font-weight: 700;
+}
+.ini-lista { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: var(--fill); }
+.ini-lista > li { min-width: 0; }
+.ini-lista li + li .ini-lista-item { border-top: 1px solid var(--line); }
+.ini-lista-item {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 56px; padding: 10px 12px;
+  text-align: left; color: var(--ink);
+  background: var(--card);
+  transition: background 0.15s var(--ease);
+}
+.ini-lista-item:hover { background: color-mix(in srgb, var(--fill) 60%, var(--card)); }
+.ini-lista-item:active { background: var(--fill); }
+.ini-lista-txt { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1; }
+.ini-lista-txt b { font-size: 0.92rem; font-weight: 600; }
+.ini-lista-txt small { font-size: 0.78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ini-lista-go { flex: none; font-size: 0.72rem; color: var(--muted); opacity: 0.6; transition: transform 0.25s var(--ease); }
+.ini-lista { border: 1px solid var(--line); }
+.ini-vazio {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center;
+  padding: 22px 12px; border-radius: 14px; background: color-mix(in srgb, var(--good) 8%, var(--card));
+}
+.ini-vazio i { font-size: 1.6rem; color: var(--good); margin-bottom: 4px; }
+.ini-vazio small { color: var(--muted); font-size: 0.8rem; }
+.ini-link-fim { align-self: flex-start; margin-top: 2px; }
+
+/* ───── Ranking: 5 primeiras + "ver todas" ───── */
+.ini-rank .rank-toolbar { padding: 0 16px 12px; }
+.ini-mais {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  width: 100%; min-height: 48px; padding: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem; font-weight: 600; color: var(--o-text);
+  transition: background 0.15s var(--ease);
+}
+.ini-mais:hover { background: var(--fill); }
+.ini-mais i { font-size: 0.7rem; transition: transform 0.25s var(--ease); }
+.ini-girado { transform: rotate(180deg); }
+
+/* ───── Gavetas (recomendações, vendas por campanha) ───── */
+.ini-gaveta { padding: 6px; }
+.ini-gaveta-btn {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  min-height: 56px; padding: 10px 12px; border-radius: 12px;
+  text-align: left; color: var(--ink);
+  transition: background 0.15s var(--ease);
+}
+.ini-gaveta-btn:hover { background: var(--fill); }
+.ini-gaveta-corpo { padding: 6px 10px 12px; animation: entra 0.35s var(--ease) both; }
+
+@media (max-width: 640px) {
+  .ini-resumo { gap: 10px; }
+  .ini-tile { min-height: 132px; padding: 14px 12px 12px; }
+  .ini-tile-spark { display: none; }
+  .ini-tile:has(.ini-tile-spark) .ini-tile-foot { padding-right: 0; }
+  .ini-delta-note { display: none; }
+  .ini-frase { font-size: 0.95rem; }
+  .ini-contexto { gap: 8px; }
+  .ini-contexto select, .ini-outro { flex: 1 1 140px; max-width: none; }
+}

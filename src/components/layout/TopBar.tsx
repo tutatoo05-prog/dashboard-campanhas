@@ -3,7 +3,7 @@ import { TopActions } from '@/components/layout/TopActions.tsx'
 import { useUiStore } from '@/store/uiStore.ts'
 
 const TITLES: Record<string, string> = {
-  '/': 'Dashboard',
+  '/': 'Início',
   '/acoes': 'Central de Ações',
   '/compare': 'Comparar períodos',
   '/leads': 'Contatos',
