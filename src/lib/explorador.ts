@@ -82,12 +82,64 @@ function vazio(): Valores {
   return { pessoas: 0, compraram: 0, pix: 0, abandonaram: 0, receita: 0 }
 }
 
-function somar(alvo: Valores, pessoa: RegistroAgrupado) {
-  alvo.pessoas++
-  if (pessoa.status === 'comprou') alvo.compraram++
-  if (pessoa.status === 'pagamento_gerado') alvo.pix++
-  if (pessoa.status === 'abandonou') alvo.abandonaram++
-  alvo.receita += receitaDe(pessoa)
+type TipoFato = 'venda' | 'pix' | 'abandono'
+
+/** O que aconteceu com a pessoa e quando: cada número conta pela data do próprio acontecimento. */
+interface Fatos {
+  entrada: number
+  eventos: { tipo: TipoFato; quando: number; valor: number }[]
+}
+
+const TIPO_POR_CATEGORIA: Partial<Record<string, TipoFato>> = { venda: 'venda', pix_boleto: 'pix', abandono: 'abandono' }
+const cacheFatos = new WeakMap<RegistroAgrupado, Fatos>()
+
+export function fatosDe(pessoa: RegistroAgrupado): Fatos {
+  const guardado = cacheFatos.get(pessoa)
+  if (guardado) return guardado
+  const eventos: Fatos['eventos'] = []
+  const vendasVistas = new Set<string>()
+  for (const passagem of pessoa.historico) {
+    const tipo = passagem.categoria ? TIPO_POR_CATEGORIA[passagem.categoria] : undefined
+    const quando = new Date(passagem.data || '').getTime()
+    if (!tipo || !Number.isFinite(quando)) continue
+    if (tipo === 'venda' && passagem.transacao) {
+      // A mesma transação/parcela pode estar em duas planilhas: conta uma vez.
+      const chave = `${passagem.transacao}:${passagem.recorrencia ?? 1}`
+      if (vendasVistas.has(chave)) continue
+      vendasVistas.add(chave)
+    }
+    eventos.push({ tipo, quando, valor: tipo === 'venda' && typeof passagem.valor === 'number' ? passagem.valor : 0 })
+  }
+  const fatos = { entrada: entradaDe(pessoa), eventos }
+  cacheFatos.set(pessoa, fatos)
+  return fatos
+}
+
+/** A pessoa fez alguma coisa na janela (entrou, comprou, gerou Pix ou abandonou)? */
+function ativaEm(pessoa: RegistroAgrupado, inicio: number, fim: number): boolean {
+  const { entrada, eventos } = fatosDe(pessoa)
+  if (entrada >= inicio && entrada <= fim) return true
+  return eventos.some((e) => e.quando >= inicio && e.quando <= fim)
+}
+
+/** Soma uma pessoa na janela: pessoas pela entrada; compras, Pix e abandonos pela data de cada um. */
+function somar(alvo: Valores, pessoa: RegistroAgrupado, inicio: number, fim: number) {
+  const { entrada, eventos } = fatosDe(pessoa)
+  if (entrada >= inicio && entrada <= fim) alvo.pessoas++
+  let comprou = false
+  let gerou = false
+  let abandonou = false
+  for (const evento of eventos) {
+    if (evento.quando < inicio || evento.quando > fim) continue
+    if (evento.tipo === 'venda') {
+      comprou = true
+      alvo.receita += evento.valor
+    } else if (evento.tipo === 'pix') gerou = true
+    else abandonou = true
+  }
+  if (comprou) alvo.compraram++
+  if (gerou) alvo.pix++
+  if (abandonou) alvo.abandonaram++
 }
 
 export function valorDa(metrica: Metrica, valores: Valores): number {
@@ -102,13 +154,20 @@ export interface Grupo extends Valores {
   pessoa?: RegistroAgrupado
 }
 
-export interface Recorte {
+export interface Janela {
   inicio: number
   fim: number
-  pessoas: RegistroAgrupado[]
 }
 
-/** Pessoas que entraram no período, passam nas regras de filtro e na busca. */
+export interface Recorte extends Janela {
+  /** Quem fez alguma coisa no período (entrou, comprou, gerou Pix ou abandonou) e passa nos filtros. */
+  pessoas: RegistroAgrupado[]
+  /** O mesmo na janela de mesmo tamanho logo antes (null em "Todo o período"). */
+  anteriores: RegistroAgrupado[] | null
+  janelaAnterior: Janela | null
+}
+
+/** Pessoas com alguma atividade no período que passam nas regras de filtro e na busca. */
 export function recortar(
   pessoas: RegistroAgrupado[],
   { periodo, regras = [], busca = '', agora = Date.now() }: { periodo: Periodo; regras?: Regra[]; busca?: string; agora?: number },
@@ -116,16 +175,16 @@ export function recortar(
   const termo = busca.trim().toLowerCase()
   const passaBusca = (pessoa: RegistroAgrupado) =>
     !termo ||
-      [pessoa.nome, pessoa.email, pessoa.telefone, pessoa.campanha, pessoa.criativo, pessoa.canal, pessoa.aba].some((campo) =>
-        campo?.toLowerCase().includes(termo),
-      )
+    [pessoa.nome, pessoa.email, pessoa.telefone, pessoa.campanha, pessoa.criativo, pessoa.canal, pessoa.aba].some((campo) =>
+      campo?.toLowerCase().includes(termo),
+    )
 
   let inicio: number
   if (periodo === 'tudo') {
     let menor = Infinity
     for (const pessoa of pessoas) {
-      const quando = entradaDe(pessoa)
-      if (quando < menor) menor = quando
+      const { entrada, eventos } = fatosDe(pessoa)
+      for (const quando of [entrada, ...eventos.map((e) => e.quando)]) if (quando < menor) menor = quando
     }
     inicio = Number.isFinite(menor) ? menor : agora - 28 * DIA_MS
   } else {
@@ -134,17 +193,35 @@ export function recortar(
     inicio = new Date(`${primeiroDia}T00:00:00-03:00`).getTime()
   }
 
-  const dentro = aplicarRegras(pessoas, regras).filter((pessoa) => {
-    const quando = entradaDe(pessoa)
-    return Number.isFinite(quando) && quando >= inicio && quando <= agora && passaBusca(pessoa)
-  })
-  return { inicio, fim: agora, pessoas: dentro }
+  const base = aplicarRegras(pessoas, regras).filter(passaBusca)
+  const janelaAnterior = periodo === 'tudo' ? null : { inicio: inicio - (agora - inicio), fim: inicio - 1 }
+  return {
+    inicio,
+    fim: agora,
+    pessoas: base.filter((pessoa) => ativaEm(pessoa, inicio, agora)),
+    anteriores: janelaAnterior ? base.filter((pessoa) => ativaEm(pessoa, janelaAnterior.inicio, janelaAnterior.fim)) : null,
+    janelaAnterior,
+  }
 }
 
-export function agrupar(pessoas: RegistroAgrupado[], dim: Dimensao): { grupos: Grupo[]; total: Valores } {
+/** Soma de todas as pessoas na janela (o "Total"). */
+export function somarTodos(pessoas: RegistroAgrupado[], janela: Janela): Valores {
+  const total = vazio()
+  for (const pessoa of pessoas) somar(total, pessoa, janela.inicio, janela.fim)
+  return total
+}
+
+/** Variação contra o período anterior (0,25 = +25%); null quando não dá para comparar. */
+export function variacao(atual: number, anterior: number | undefined): number | null {
+  if (anterior === undefined || !Number.isFinite(anterior)) return null
+  if (anterior === 0) return atual === 0 ? 0 : null
+  return (atual - anterior) / anterior
+}
+
+export function agrupar(recorte: Recorte, dim: Dimensao): { grupos: Grupo[]; total: Valores } {
   const mapa = new Map<string, Grupo>()
   const total = vazio()
-  for (const pessoa of pessoas) {
+  for (const pessoa of recorte.pessoas) {
     const chave = chaveDe(pessoa, dim)
     let grupo = mapa.get(chave)
     if (!grupo) {
@@ -152,8 +229,8 @@ export function agrupar(pessoas: RegistroAgrupado[], dim: Dimensao): { grupos: G
       grupo = { chave, rotulo, ...vazio(), pessoa: dim === 'pessoa' ? pessoa : undefined }
       mapa.set(chave, grupo)
     }
-    somar(grupo, pessoa)
-    somar(total, pessoa)
+    somar(grupo, pessoa, recorte.inicio, recorte.fim)
+    somar(total, pessoa, recorte.inicio, recorte.fim)
   }
   return { grupos: [...mapa.values()], total }
 }
@@ -184,26 +261,50 @@ export function baldesDoPeriodo(inicio: number, fim: number, gran: Granularidade
 export type Ponto = { balde: string } & Record<string, number | string>
 
 /**
- * Série do gráfico: um ponto por balde, com o valor da métrica para cada grupo marcado
- * e para o "total" (todas as pessoas do recorte).
+ * Série do gráfico: um ponto por balde, com o valor da métrica para cada grupo marcado e para o "total".
+ * Cada acontecimento cai no balde do próprio dia (a venda no dia da venda, o cadastro no dia do cadastro).
  */
 export function serie(recorte: Recorte, dim: Dimensao, marcados: string[], metrica: Metrica, gran: Granularidade): Ponto[] {
   const baldes = baldesDoPeriodo(recorte.inicio, recorte.fim, gran)
   const acumulado = new Map<string, Map<string, Valores>>()
   for (const balde of baldes) acumulado.set(balde, new Map())
   const quer = new Set(marcados)
+  const dentro = (quando: number) => quando >= recorte.inicio && quando <= recorte.fim
 
   for (const pessoa of recorte.pessoas) {
-    const balde = baldeDe(diaSP(entradaDe(pessoa)), gran)
-    const porGrupo = acumulado.get(balde)
-    if (!porGrupo) continue
-    const chaves = ['__total']
     const chave = chaveDe(pessoa, dim)
-    if (quer.has(chave)) chaves.push(chave)
-    for (const c of chaves) {
-      let valores = porGrupo.get(c)
-      if (!valores) porGrupo.set(c, (valores = vazio()))
-      somar(valores, pessoa)
+    const chaves = quer.has(chave) ? ['__total', chave] : ['__total']
+    const { entrada, eventos } = fatosDe(pessoa)
+    // Por balde: a pessoa conta uma vez em "compraram" mesmo com duas compras no mesmo dia.
+    const porBalde = new Map<string, Valores>()
+    const pegar = (quando: number) => {
+      const balde = baldeDe(diaSP(quando), gran)
+      let v = porBalde.get(balde)
+      if (!v) porBalde.set(balde, (v = vazio()))
+      return v
+    }
+    if (dentro(entrada)) pegar(entrada).pessoas = 1
+    for (const evento of eventos) {
+      if (!dentro(evento.quando)) continue
+      const v = pegar(evento.quando)
+      if (evento.tipo === 'venda') {
+        v.compraram = 1
+        v.receita += evento.valor
+      } else if (evento.tipo === 'pix') v.pix = 1
+      else v.abandonaram = 1
+    }
+    for (const [balde, v] of porBalde) {
+      const porGrupo = acumulado.get(balde)
+      if (!porGrupo) continue
+      for (const c of chaves) {
+        let alvo = porGrupo.get(c)
+        if (!alvo) porGrupo.set(c, (alvo = vazio()))
+        alvo.pessoas += v.pessoas
+        alvo.compraram += v.compraram
+        alvo.pix += v.pix
+        alvo.abandonaram += v.abandonaram
+        alvo.receita += v.receita
+      }
     }
   }
 

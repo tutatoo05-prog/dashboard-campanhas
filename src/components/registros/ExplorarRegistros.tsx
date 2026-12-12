@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatCurrency, formatNumber } from '@/lib/format.ts'
@@ -12,6 +12,8 @@ import {
   recortar,
   rotuloDoBalde,
   serie,
+  somarTodos,
+  variacao,
   valorDa,
   type Dimensao,
   type Granularidade,
@@ -54,6 +56,43 @@ function dataCurta(valor: string): string {
   return data.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', timeZone: 'America/Sao_Paulo' })
 }
 
+const RESUMO: Metrica[] = ['pessoas', 'compraram', 'conversao', 'receita']
+
+/** Cada número conta pela data em que aconteceu (dica ao passar o mouse no cartão). */
+const DICA_RESUMO: Partial<Record<Metrica, string>> = {
+  pessoas: 'Cadastros novos no período (pela data em que a pessoa entrou).',
+  compraram: 'Pessoas com compra aprovada no período (pela data da venda), mesmo que tenham se cadastrado antes.',
+  conversao: 'Compras do período ÷ cadastros do período. Pode passar de 100% se muita gente antiga comprar.',
+  receita: 'Soma das vendas aprovadas no período (pela data da venda).',
+}
+
+const semAnimacao = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+/** Número que corre até o valor novo (400 ms), como os cartões do YouTube. */
+function NumeroAnimado({ valor, formato }: { valor: number; formato: (v: number) => string }) {
+  const [mostrado, setMostrado] = useState(valor)
+  const anterior = useRef(valor)
+  useEffect(() => {
+    const de = anterior.current
+    anterior.current = valor
+    if (de === valor || semAnimacao()) {
+      setMostrado(valor)
+      return undefined
+    }
+    const inicio = performance.now()
+    let quadro = 0
+    const passo = (agora: number) => {
+      const t = Math.min(1, (agora - inicio) / 400)
+      const suave = 1 - Math.pow(1 - t, 3)
+      setMostrado(de + (valor - de) * suave)
+      if (t < 1) quadro = requestAnimationFrame(passo)
+    }
+    quadro = requestAnimationFrame(passo)
+    return () => cancelAnimationFrame(quadro)
+  }, [valor])
+  return <>{formato(mostrado)}</>
+}
+
 type Ordem = { coluna: Metrica | 'rotulo' | 'entrada'; desc: boolean }
 
 interface Props {
@@ -78,11 +117,19 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
   /** null = automático (as primeiras linhas da ordem atual). */
   const [marcadosManual, setMarcadosManual] = useState<string[] | null>(null)
   const [visiveis, setVisiveis] = useState(PAGINA)
+  const [saindo, setSaindo] = useState(false)
+
+  // Fecha com a tela descendo (170 ms); sem animação se o sistema pedir menos movimento.
+  const fechar = useCallback(() => {
+    if (semAnimacao()) return onClose()
+    setSaindo(true)
+    window.setTimeout(onClose, 170)
+  }, [onClose])
 
   // Esc fecha; a página de trás não rola enquanto a tela cheia está aberta.
   useEffect(() => {
     const aoTeclar = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !document.querySelector('.dialog-backdrop, .fr-pop')) onClose()
+      if (event.key === 'Escape' && !document.querySelector('.dialog-backdrop, .fr-pop')) fechar()
     }
     window.addEventListener('keydown', aoTeclar)
     const overflow = document.body.style.overflow
@@ -91,7 +138,7 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
       window.removeEventListener('keydown', aoTeclar)
       document.body.style.overflow = overflow
     }
-  }, [onClose])
+  }, [fechar])
 
   // Período mais longo pede pontos maiores, senão o gráfico vira um borrão.
   useEffect(() => {
@@ -113,7 +160,8 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
   }, [dim, periodo, regras, busca])
 
   const recorte = useMemo(() => recortar(pessoas, { periodo, regras, busca }), [pessoas, periodo, regras, busca])
-  const { grupos, total } = useMemo(() => agrupar(recorte.pessoas, dim), [recorte, dim])
+  const { grupos, total } = useMemo(() => agrupar(recorte, dim), [recorte, dim])
+  const totalAnterior = useMemo(() => (recorte.anteriores && recorte.janelaAnterior ? somarTodos(recorte.anteriores, recorte.janelaAnterior) : null), [recorte])
 
   const ordenados = useMemo(() => {
     const lista = [...grupos]
@@ -188,6 +236,9 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
     exportCsv(`registros-por-${dim}.csv`, cabecalho, linhas)
   }
 
+  // Muda a chave quando o que está na tabela muda: as linhas entram de novo, em cascata.
+  const animacaoLinhas = `${dim}|${periodo}|${JSON.stringify(regras)}|${busca}|${ordem.coluna}|${ordem.desc}`
+
   const rotuloDim = DIMENSOES.find((d) => d.id === dim)?.rotulo ?? ''
   const rotuloMetrica = METRICAS.find((m) => m.id === metricaGrafico)?.rotulo ?? ''
   const periodoTexto = `${dataCurta(new Date(recorte.inicio).toISOString())} – ${dataCurta(new Date(recorte.fim).toISOString())}`
@@ -197,23 +248,19 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
     ordem.coluna === coluna ? <i className={`fa-solid ${ordem.desc ? 'fa-arrow-down' : 'fa-arrow-up'} xp-seta`} aria-hidden /> : null
 
   return createPortal(
-    <div className="xp" role="dialog" aria-modal="true" aria-label="Modo avançado dos registros">
+    <div className={`xp ${saindo ? 'xp-saindo' : ''}`} role="dialog" aria-modal="true" aria-label="Modo avançado dos registros">
       <header className="xp-topo">
         <div className="xp-topo-titulo">
           <strong>Modo avançado</strong>
           <span className="xp-topo-sep" aria-hidden />
-          <label className="xp-topo-dim">
-            <span>Detalhar por</span>
-            <select value={dim} onChange={(event) => setDim(event.target.value as Dimensao)}>
-              {DIMENSOES.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.rotulo}
-                </option>
-              ))}
-            </select>
-          </label>
+          <span className="xp-topo-dim">
+            <span>Registros</span>
+            <b>
+              {formatNumber(total.pessoas)} {total.pessoas === 1 ? 'pessoa' : 'pessoas'} · {PERIODOS.find((p) => p.id === periodo)?.rotulo.toLowerCase()}
+            </b>
+          </span>
         </div>
-        <button type="button" className="xp-fechar" onClick={onClose} title="Fechar (Esc)" aria-label="Fechar">
+        <button type="button" className="xp-fechar" onClick={fechar} title="Fechar (Esc)" aria-label="Fechar">
           <i className="fa-solid fa-xmark" />
         </button>
       </header>
@@ -284,6 +331,46 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
             </div>
           </div>
 
+          <section className="xp-resumo" aria-label="Resumo do período">
+            {RESUMO.map((id, i) => {
+              const m = METRICAS.find((item) => item.id === id)!
+              const atual = valorDa(id, total)
+              const delta = totalAnterior ? variacao(atual, valorDa(id, totalAnterior)) : null
+              const ativo = metricaGrafico === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  className={`xp-resumo-card ${ativo ? 'xp-resumo-ativo' : ''}`}
+                  style={{ '--i': i } as React.CSSProperties}
+                  aria-pressed={ativo}
+                  title={`Ver ${m.rotulo.toLowerCase()} no gráfico`}
+                  onClick={() => {
+                    setMetricaGrafico(id)
+                    setMostrarGrafico(true)
+                  }}
+                >
+                  <span className="xp-resumo-rotulo" title={DICA_RESUMO[id]}>
+                    {m.rotulo}
+                    <i className="fa-regular fa-circle-question" aria-hidden />
+                  </span>
+                  <span className="xp-resumo-valor">
+                    <NumeroAnimado valor={atual} formato={(v) => formatar(id, id === 'pessoas' || id === 'compraram' ? Math.round(v) : v)} />
+                  </span>
+                  {delta === null ? (
+                    <span className="xp-resumo-delta xp-delta-neutro">{totalAnterior ? 'sem base para comparar' : 'todo o período'}</span>
+                  ) : (
+                    <span className={`xp-resumo-delta ${delta > 0 ? 'xp-delta-sobe' : delta < 0 ? 'xp-delta-desce' : 'xp-delta-neutro'}`}>
+                      <i className={`fa-solid ${delta > 0 ? 'fa-arrow-trend-up' : delta < 0 ? 'fa-arrow-trend-down' : 'fa-minus'}`} aria-hidden />
+                      {delta > 0 ? '+' : ''}
+                      {(delta * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% vs. período anterior
+                    </span>
+                  )}
+                </button>
+              )
+            })}
+          </section>
+
           {mostrarGrafico && (
             <section className="xp-grafico">
               <div className="xp-grafico-topo">
@@ -292,9 +379,12 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
                     <span className="xp-legenda-cor xp-legenda-total" /> Total
                   </li>
                   {marcados.map((chave) => (
-                    <li key={chave} title={chave}>
-                      <span className="xp-legenda-cor" style={{ background: corDe(chave) }} />
-                      {grupos.find((g) => g.chave === chave)?.rotulo ?? chave}
+                    <li key={chave}>
+                      <button type="button" className="xp-legenda-item" title="Tirar do gráfico" onClick={() => alternar(chave)}>
+                        <span className="xp-legenda-cor" style={{ background: corDe(chave) }} />
+                        {grupos.find((g) => g.chave === chave)?.rotulo ?? chave}
+                        <i className="fa-solid fa-xmark" aria-hidden />
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -326,15 +416,25 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
                     />
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
+                      itemSorter={(item) => -Number(item.value ?? 0)}
                       labelFormatter={(balde) => rotuloDoBalde(String(balde), gran)}
                       formatter={(valor, nome) => [
                         formatar(metricaGrafico, Number(valor)),
                         nome === '__total' ? 'Total' : (grupos.find((g) => g.chave === nome)?.rotulo ?? String(nome)),
                       ]}
                     />
-                    <Line dataKey="__total" stroke="var(--muted)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} isAnimationActive={false} />
+                    <Line dataKey="__total" stroke="var(--muted)" strokeDasharray="5 4" strokeWidth={1.5} dot={false} animationDuration={700} animationEasing="ease-out" />
                     {marcados.map((chave) => (
-                      <Line key={chave} dataKey={chave} stroke={corDe(chave)} strokeWidth={2} dot={false} isAnimationActive={false} />
+                      <Line
+                        key={chave}
+                        dataKey={chave}
+                        stroke={corDe(chave)}
+                        strokeWidth={2.2}
+                        dot={false}
+                        activeDot={{ r: 5, strokeWidth: 2, stroke: 'var(--card)' }}
+                        animationDuration={700}
+                        animationEasing="ease-out"
+                      />
                     ))}
                   </LineChart>
                 </ResponsiveContainer>
@@ -373,7 +473,7 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody key={animacaoLinhas}>
                 <tr className="xp-total">
                   <td />
                   <td className="xp-col-nome">Total</td>
@@ -382,12 +482,12 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
                     <td key={m.id}>{formatar(m.id, valorDa(m.id, total))}</td>
                   ))}
                 </tr>
-                {ordenados.slice(0, visiveis).map((grupo) => {
+                {ordenados.slice(0, visiveis).map((grupo, indice) => {
                   const cor = corDe(grupo.chave)
                   const marcado = Boolean(cor)
                   const cheio = !marcado && marcados.length >= MAX_MARCADOS
                   return (
-                    <tr key={grupo.chave} className={marcado ? 'xp-marcada' : ''}>
+                    <tr key={grupo.chave} className={marcado ? 'xp-marcada' : ''} style={{ '--i': Math.min(indice, 14) } as React.CSSProperties}>
                       <td className="xp-col-check" style={cor ? { boxShadow: `inset 4px 0 0 ${cor}` } : undefined}>
                         {!porPessoa && (
                           <input
@@ -436,7 +536,21 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
                 {!ordenados.length && (
                   <tr>
                     <td colSpan={20} className="xp-vazio">
-                      Ninguém entrou neste período com esses filtros.
+                      <i className="fa-solid fa-filter-circle-xmark" aria-hidden />
+                      <strong>Ninguém entrou neste período com esses filtros.</strong>
+                      <span>Aumente o período ou tire algum filtro.</span>
+                      {(regras.length > 0 || busca) && (
+                        <button
+                          type="button"
+                          className="xp-mais"
+                          onClick={() => {
+                            setRegras([])
+                            setBusca('')
+                          }}
+                        >
+                          Limpar filtros
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )}

@@ -296,7 +296,7 @@ export default function RegistrosPage() {
     }
   }
 
-  // Lista inteira = "Modo avançado" em tela cheia (estilo YouTube Analytics). Fica no endereço (?avancado=1),
+  // Botão "Modo avançado": tela cheia (estilo YouTube Analytics). Fica no endereço (?avancado=1),
   // então o botão Voltar do navegador fecha a tela.
   const [params, setParams] = useSearchParams()
   const avancadoAberto = params.get('avancado') === '1'
@@ -579,11 +579,11 @@ export default function RegistrosPage() {
                 <button
                   type="button"
                   onClick={abrirAvancado}
-                  title="Abrir a lista inteira em tela cheia, com gráfico e colunas para ordenar"
-                  className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
+                  title="Abrir em tela cheia: gráfico, resumo do período, filtros e colunas para ordenar"
+                  className="xp-abrir"
                 >
-                  <i className="fa-solid fa-up-right-and-down-left-from-center mr-1.5" />
-                  Lista inteira
+                  <i className="fa-solid fa-chart-line" />
+                  Modo avançado
                 </button>
               </div>
             </div>

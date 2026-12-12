@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { agruparRegistros } from './mergeRegistros.ts'
-import { agrupar, baldeDe, baldesDoPeriodo, receitaDe, recortar, serie } from './explorador.ts'
+import { agrupar, baldeDe, baldesDoPeriodo, receitaDe, recortar, serie, somarTodos, variacao } from './explorador.ts'
 
 function linha(parcial) {
   return {
@@ -36,7 +36,7 @@ test('recorte de 7 dias deixa de fora quem entrou antes da janela', () => {
 })
 
 test('agrupa por campanha somando pessoas, compras e receita', () => {
-  const { grupos, total } = agrupar(recortar(pessoas, { periodo: '28', agora: AGORA }).pessoas, 'campanha')
+  const { grupos, total } = agrupar(recortar(pessoas, { periodo: '28', agora: AGORA }), 'campanha')
   const black = grupos.find((g) => g.chave === 'Black')
   assert.equal(black.pessoas, 2)
   assert.equal(black.compraram, 1)
@@ -67,4 +67,32 @@ test('semana começa na segunda e receita não conta a mesma transação duas ve
     linha({ aba: 'Vendas aprovadas', tipo: 'evento', email: 'a@x.com', data: '2026-12-11T10:00:00Z', valor: 50, transacao: 'T9', planilha: 'Outra' }),
   ])
   assert.equal(receitaDe(ana), 50)
+})
+
+test('período anterior tem o mesmo tamanho e a variação compara os dois', () => {
+  const recorte = recortar(pessoas, { periodo: '7', agora: AGORA })
+  // Caio entrou em 01/12: fica na janela anterior (29/11 a 05/12), Velho (01/10) fica fora das duas.
+  assert.deepEqual(recorte.anteriores.map((p) => p.nome), ['Caio'])
+  assert.equal(somarTodos(recorte.pessoas, recorte).pessoas, 2)
+  assert.equal(variacao(2, 1), 1)
+  assert.equal(variacao(0, 0), 0)
+  assert.equal(variacao(3, 0), null)
+  assert.equal(recortar(pessoas, { periodo: 'tudo', agora: AGORA }).anteriores, null)
+})
+
+test('venda conta no dia da venda, mesmo de quem se cadastrou antes do período', () => {
+  const [dora] = agruparRegistros([
+    linha({ nome: 'Dora', email: 'dora@x.com', data: '2026-10-20T10:00:00-03:00', campanha: 'Velha' }),
+    linha({ aba: 'Vendas aprovadas', tipo: 'evento', email: 'dora@x.com', data: '2026-12-11T15:00:00-03:00', valor: 500, transacao: 'D1', campanha: 'Velha' }),
+    linha({ aba: 'Carrinho abandonado', tipo: 'evento', email: 'dora@x.com', data: '2026-11-01T15:00:00-03:00', campanha: 'Velha' }),
+  ])
+  const recorte = recortar([dora], { periodo: '7', agora: AGORA })
+  assert.equal(recorte.pessoas.length, 1) // está no recorte por ter comprado na semana
+  const { total } = agrupar(recorte, 'campanha')
+  assert.deepEqual(total, { pessoas: 0, compraram: 1, pix: 0, abandonaram: 0, receita: 500 })
+  const pontos = serie(recorte, 'campanha', ['Velha'], 'receita', 'dia')
+  assert.equal(pontos.find((p) => p.balde === '2026-12-11').Velha, 500)
+  assert.equal(pontos.reduce((s, p) => s + p.__total, 0), 500)
+  // O abandono de novembro fica fora desta janela e também da anterior (29/11 a 05/12).
+  assert.equal(recorte.anteriores.length, 0)
 })
