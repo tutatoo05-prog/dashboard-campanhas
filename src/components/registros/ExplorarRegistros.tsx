@@ -261,12 +261,9 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
             </b>
           </span>
         </div>
-        <div className="xp-topo-acoes">
-          <BotaoPrivacidade />
-          <button type="button" className="xp-fechar" onClick={fechar} title="Fechar (Esc)" aria-label="Fechar">
-            <i className="fa-solid fa-xmark" />
-          </button>
-        </div>
+        <button type="button" className="xp-fechar" onClick={fechar} title="Fechar (Esc)" aria-label="Fechar">
+          <i className="fa-solid fa-xmark" />
+        </button>
       </header>
 
       <div className="xp-corpo">
@@ -324,6 +321,7 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord }: Props) {
               {rotuloMetrica} por: {rotuloDim}
             </h2>
             <div className="xp-cabeca-acoes">
+              <BotaoPrivacidade />
               <label className="xp-chave">
                 <span>Mostrar gráfico</span>
                 <input type="checkbox" checked={mostrarGrafico} onChange={(event) => setMostrarGrafico(event.target.checked)} />
@@ -580,14 +578,13 @@ function BotaoPrivacidade() {
   return (
     <button
       type="button"
-      className={`xp-privacidade ${privado ? 'xp-privacidade-on' : ''}`}
+      className={`xp-icone ${privado ? 'xp-icone-on' : ''}`}
       onClick={alternar}
       title={privado ? 'Mostrar valores, nomes, e-mails e telefones' : 'Esconder valores, nomes, e-mails e telefones'}
       aria-label={privado ? 'Desligar o modo privacidade' : 'Ligar o modo privacidade'}
       aria-pressed={privado}
     >
       <i className={privado ? 'fa-solid fa-eye-slash' : 'fa-regular fa-eye'} />
-      <span>{privado ? 'Mostrar dados' : 'Esconder dados'}</span>
     </button>
   )
 }

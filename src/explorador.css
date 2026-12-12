@@ -33,16 +33,7 @@
   font-size: 1.15rem; color: var(--ink); background: transparent; border: 0; cursor: pointer;
 }
 .xp-fechar:hover { background: rgba(127, 127, 127, 0.18); }
-.xp-topo-acoes { display: flex; align-items: center; gap: 10px; }
-.xp-privacidade {
-  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px;
-  font-size: 0.82rem; font-weight: 700; color: var(--ink); background: transparent; border: 1.5px solid var(--line); cursor: pointer;
-  transition: background 0.15s, color 0.15s, border-color 0.15s;
-}
-.xp-privacidade:hover { background: rgba(127, 127, 127, 0.14); }
-.xp-privacidade-on { background: var(--o); border-color: var(--o); color: #15110d; }
-.xp-privacidade-on:hover { background: var(--o); filter: brightness(1.06); }
-@media (max-width: 900px) { .xp-privacidade span { display: none; } .xp-privacidade { width: 36px; padding: 0; justify-content: center; } }
+.xp-icone-on { color: var(--o); }
 
 .xp-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
 
