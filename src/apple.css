@@ -380,8 +380,8 @@ table tbody tr { border-bottom-style: solid; border-color: var(--line); }
 .fx-close { width: 30px; height: 30px; border-radius: 8px; background: transparent; }
 
 .fx-mi {
-  gap: 10px;
-  min-height: 36px;
+  gap: 11px;
+  min-height: 44px;
   padding: 0 8px;
   border-radius: 9px;
   font-weight: 500;
@@ -401,7 +401,7 @@ table tbody tr { border-bottom-style: solid; border-color: var(--line); }
 
 /* Ícone de app: quadrado arredondado com papel de flash tingido da cor da seção e o desenho de tatuagem dentro. */
 .app-ico {
-  --tam: 28px;
+  --tam: 34px;
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -412,13 +412,13 @@ table tbody tr { border-bottom-style: solid; border-color: var(--line); }
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ico) 35%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(0, 0, 0, 0.12);
   transition: transform 0.25s var(--spring);
 }
-.app-ico .stk { width: 78%; height: 78%; --ink: #1a140f; --white: #fffaf0; }
+.app-ico .stk { width: 86%; height: 86%; --ink: #1a140f; --white: #fffaf0; }
 .app-ico .stk path, .app-ico .stk circle, .app-ico .stk ellipse, .app-ico .stk rect, .app-ico .stk line { stroke-width: 5.5; }
-.app-ico-sm { --tam: 24px; }
+.app-ico-sm { --tam: 28px; }
 .app-ico-lg { --tam: 40px; }
 .fx-mi:hover .app-ico { transform: scale(1.06); }
 .fx-mi:active .app-ico { transform: scale(0.94); }
-.fx-sub .app-ico { --tam: 24px; }
+.fx-sub .app-ico { --tam: 28px; }
 .cfg-side a { display: flex; align-items: center; gap: 10px; border-width: 1px; border-radius: 10px; font-weight: 600; transition: background 0.18s var(--ease); }
 .cfg-side a:hover { background: var(--fill); }
 .cfg-side a.cfg-on { background: var(--sel); border-color: transparent; box-shadow: none; }
