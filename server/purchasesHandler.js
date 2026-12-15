@@ -1,4 +1,5 @@
 import { query } from './db.js'
+import { comNomeDaCampanha } from './nomesCampanhas.js'
 import { sendJson } from './http.js'
 
 function toPurchase(row) {
@@ -47,7 +48,7 @@ export async function handlePurchasesRequest(req, res, env) {
          from purchases p
         order by p.created_at desc`,
     )
-    const purchases = result.rows.map(toPurchase)
+    const purchases = await comNomeDaCampanha(env, result.rows.map(toPurchase))
 
     return sendJson(res, 200, {
       success: true,

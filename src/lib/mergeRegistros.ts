@@ -1,4 +1,4 @@
-import type { Registro } from '@/types'
+import type { HotmartEvent, Registro } from '@/types'
 import { chaveEmail, chaveTelefone } from './contato.ts'
 
 export type CategoriaEvento = 'venda' | 'pix_boleto' | 'abandono' | 'cancelamento' | 'reembolso'
@@ -34,6 +34,45 @@ const CATEGORIA_POR_ABA: Record<string, CategoriaEvento> = {
 
 export function categoriaDe(record: Pick<Registro, 'aba' | 'tipo'>): CategoriaEvento | null {
   return record.tipo === 'evento' ? (CATEGORIA_POR_ABA[record.aba] ?? null) : null
+}
+
+const ABA_POR_CATEGORIA = Object.fromEntries(Object.entries(CATEGORIA_POR_ABA).map(([aba, categoria]) => [categoria, aba])) as Record<string, string>
+
+const ROTULO_EVENTO: Record<CategoriaEvento, string> = {
+  venda: 'Compra aprovada',
+  pix_boleto: 'Boleto/Pix gerado',
+  abandono: 'Carrinho abandonado',
+  cancelamento: 'Cancelamento ou atraso',
+  reembolso: 'Reembolso ou chargeback',
+}
+
+/** Eventos da Hotmart no mesmo formato que o servidor manda nos registros (para quem não tem acesso aos registros). */
+export function eventosComoRegistros(eventos: HotmartEvent[]): Registro[] {
+  return eventos
+    .filter((evento) => ABA_POR_CATEGORIA[evento.categoria])
+    .map((evento) => ({
+      planilha: 'Hotmart',
+      aba: ABA_POR_CATEGORIA[evento.categoria],
+      tipo: 'evento',
+      nome: evento.nome ?? '',
+      email: evento.email ?? '',
+      telefone: evento.telefone ?? '',
+      data: evento.data ?? '',
+      canal: evento.canal ?? '',
+      campanha: evento.campanha ?? '',
+      criativo: '',
+      evento:
+        evento.categoria === 'venda' && Number(evento.recorrencia) > 1
+          ? `Pagamento da ${evento.recorrencia}ª parcela`
+          : ROTULO_EVENTO[evento.categoria as CategoriaEvento],
+      situacao: evento.situacao ?? '',
+      produto: evento.produto,
+      valor: evento.valor,
+      pagamento: evento.pagamento,
+      parcelas: evento.parcelas,
+      recorrencia: evento.recorrencia,
+      transacao: evento.transacao,
+    }))
 }
 
 function time(record: Registro): number {

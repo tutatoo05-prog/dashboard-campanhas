@@ -7,6 +7,7 @@ import { query } from './db.js'
 import { loadHotmartEvents, ehParcelaSeguinte, rotuloDoEvento } from './hotmartEvents.js'
 import { criarIdentidades, produtoParecido } from './pessoas.js'
 import { chavesDoContato } from './registrosApagados.js'
+import { comNomeDaCampanha } from './nomesCampanhas.js'
 import { sendJsonSemCache as enviarJson } from './http.js'
 
 /** Motivo do caso, na ordem em que aparece nas abas. */
@@ -256,7 +257,8 @@ export async function handleRecuperacaoRequest(req, res, env) {
       loadHotmartEvents({ force: searchParams.get('refresh') === '1', env }),
       lerLeadsParaRecuperacao(env),
     ])
-    return enviarJson(res, 200, { success: true, fetchedAt, ...montarRecuperacao(events, leads) })
+    const [eventos, cadastros] = await Promise.all([comNomeDaCampanha(env, events), comNomeDaCampanha(env, leads)])
+    return enviarJson(res, 200, { success: true, fetchedAt, ...montarRecuperacao(eventos, cadastros) })
   } catch (error) {
     console.error('[recuperacao] erro:', error)
     return enviarJson(res, 502, { error: 'Não consegui montar a lista de recuperação agora.' })

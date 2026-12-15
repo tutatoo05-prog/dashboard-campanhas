@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { agruparRegistros } from './mergeRegistros.ts'
+import { agruparRegistros, eventosComoRegistros } from './mergeRegistros.ts'
 import { montarContatos, porProjeto, rankear, rotuloProjeto } from './contatos.ts'
 
 const agora = new Date('2026-12-15T12:00:00Z').getTime()
@@ -56,4 +56,15 @@ test('nome do projeto sem repetição', () => {
   assert.equal(rotuloProjeto('Essentials||Live'), 'Essentials Live')
   assert.equal(rotuloProjeto('Workshops||Irezumi'), 'Workshop Irezumi')
   assert.equal(rotuloProjeto('Mentoria particular||Particular'), 'Mentoria particular')
+})
+
+test('usuário sem acesso aos registros: os eventos da Hotmart dizem quem está quente e quem é aluno', () => {
+  const lead = { planilha: 'Essentials', aba: '', tipo: 'lead', nome: 'A', email: 'a@x.com', telefone: '', data: '2026-01-01T12:00:00Z', canal: '', campanha: '', criativo: '' }
+  const eventos = eventosComoRegistros([
+    { categoria: 'abandono', email: 'a@x.com', nome: 'A', data: '2026-01-02T12:00:00Z' },
+    { categoria: 'venda', email: 'b@x.com', nome: 'B', data: '2026-01-02T12:00:00Z' },
+    { categoria: 'outro', email: 'c@x.com', nome: 'C', data: '2026-01-02T12:00:00Z' },
+  ])
+  const contatos = montarContatos(agruparRegistros([lead, ...eventos]), [])
+  assert.deepEqual(Object.fromEntries(contatos.map((c) => [c.pessoa.email, c.situacao])), { 'a@x.com': 'quente', 'b@x.com': 'aluno' })
 })

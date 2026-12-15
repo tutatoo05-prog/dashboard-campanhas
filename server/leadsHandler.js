@@ -2,6 +2,7 @@ import { query } from './db.js'
 import { readRequestBody } from './readBody.js'
 import { garantirEsquemaDeLeads } from './projetos/esquema.js'
 import { chavesDoContato } from './registrosApagados.js'
+import { comNomeDaCampanha } from './nomesCampanhas.js'
 import { sendJson } from './http.js'
 
 /** Situações de contato que a equipe pode marcar na gaveta da pessoa. */
@@ -130,7 +131,7 @@ export async function handleLeadsRequest(req, res, env, user = null, { consultar
         order by created_at desc
         limit 5000`,
     )
-    const leads = result.rows.map(toLead)
+    const leads = await comNomeDaCampanha(env, result.rows.map(toLead))
 
     return sendJson(res, 200, {
       success: true,

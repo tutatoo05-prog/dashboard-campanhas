@@ -10,6 +10,7 @@ import { importarHistorico, situacaoDaImportacao } from './importarPlanilhas.js'
 import { cleanEmail, registroDeEvento, resolveCampaign, resolveChannel } from './registrosUtil.js'
 import { PROJETOS, TIPOS, classificar } from './projetos/catalogo.js'
 import { garantirEsquemaDeLeads } from './projetos/esquema.js'
+import { comNomeDaCampanha } from './nomesCampanhas.js'
 import { sendJsonSemCache as sendJson } from './http.js'
 
 const GRUPO_HOTMART = 'Hotmart'
@@ -249,6 +250,7 @@ export async function handleRegistrosRequest(req, res, env = null) {
 
   try {
     const dados = await montarRegistros(env)
+    dados.records = await comNomeDaCampanha(env, dados.records)
     return sendJson(res, 200, { success: true, fetchedAt: new Date().toISOString(), ...dados })
   } catch (error) {
     console.error('Erro ao buscar registros:', error)
