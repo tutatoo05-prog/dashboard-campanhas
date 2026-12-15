@@ -126,7 +126,7 @@ export function AutomationPanel({ state, onChanged }: AutomationPanelProps) {
           }}
         >
           <select className="plan-select" value={type} onChange={(event) => changeType(event.target.value as RuleType)} aria-label="Tipo de regra">
-            {(Object.keys(RULE_LABELS) as RuleType[]).map((value) => (
+            {(Object.keys(RULE_LABELS) as RuleType[]).filter((value) => value !== 'budget_used').map((value) => (
               <option key={value} value={value}>
                 {RULE_LABELS[value]}
               </option>
@@ -153,13 +153,6 @@ export function AutomationPanel({ state, onChanged }: AutomationPanelProps) {
               sem lead
             </label>
           )}
-          {type === 'budget_used' && (
-            <label className="rule-field">
-              verba usada acima de
-              <input type="number" min={10} max={200} value={params.pct ?? ''} onChange={(event) => setParams({ ...params, pct: Number(event.target.value) })} />% da meta
-            </label>
-          )}
-
           <button type="submit" className="btn-gold" disabled={busy}>
             Criar regra
           </button>

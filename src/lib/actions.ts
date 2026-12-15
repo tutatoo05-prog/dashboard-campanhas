@@ -3,8 +3,6 @@ import { ehCampanhaDeLead } from '@/lib/analysis.js'
 import { formatCurrency, formatDecimal, formatNumber } from '@/lib/format.ts'
 import type { CampaignItem, EnrichedCampaignItem } from '@/types'
 import {
-  budgetAheadSteps,
-  budgetOverSteps,
   campaignLinks,
   cheapestCampaign,
   costliestCampaign,
@@ -76,18 +74,10 @@ export interface Totals {
   cpc: number
 }
 
-export interface GoalPace {
-  spendTarget: number | null
-  cplTarget: number | null
-  monthSpend: number
-  monthLeads: number
-}
-
 interface BuildOptions {
   totals: Totals
   previousTotals?: Totals | null
   ads?: CampaignItem[]
-  goal?: GoalPace | null
   /** Dias do período analisado (padrão 7), usado pra estimar o dinheiro em jogo por semana. */
   periodDays?: number
   /** Conta de anúncios (act_...), para os links do Gerenciador abrirem na conta certa. */
@@ -226,7 +216,7 @@ function campaignAction(item: EnrichedCampaignItem, averageCpl: number, stepCtx:
 
 /** Gera as ações da conta, já ordenadas por prioridade e dinheiro em jogo. */
 export function buildActions(enriched: EnrichedCampaignItem[], options: BuildOptions): ActionItem[] {
-  const { totals, previousTotals, ads = [], goal, periodDays: days = 7, accountId } = options
+  const { totals, previousTotals, ads = [], periodDays: days = 7, accountId } = options
   // Só campanhas de leads entram nas ações de leads (engajamento/alcance não geram lead).
   const active = enriched.filter((item) => item.status === 'Ativa' && ehCampanhaDeLead(item))
   const actions: ActionItem[] = []
@@ -379,33 +369,6 @@ export function buildActions(enriched: EnrichedCampaignItem[], options: BuildOpt
     })
   }
 
-  if (goal?.spendTarget && goal.spendTarget > 0) {
-    const now = new Date()
-    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-    const expected = goal.spendTarget * (now.getDate() / daysInMonth)
-    if (goal.monthSpend > goal.spendTarget) {
-      actions.push({
-        id: 'goal:over',
-        priority: 'urgent',
-        kind: 'alert',
-        icon: 'fa-wallet',
-        title: 'Orçamento do mês estourado',
-        why: `Já foram ${formatCurrency(goal.monthSpend)} de ${formatCurrency(goal.spendTarget)} previstos.`,
-        steps: budgetOverSteps(stepCtxFor()),
-      })
-    } else if (goal.monthSpend > expected * 1.2 && goal.monthSpend > 0) {
-      actions.push({
-        id: 'goal:ahead',
-        priority: 'today',
-        kind: 'alert',
-        icon: 'fa-gauge-high',
-        title: 'Gastando mais rápido que o planejado',
-        why: `Até hoje o esperado era ${formatCurrency(expected)} e já foram ${formatCurrency(goal.monthSpend)}. No ritmo atual a verba acaba antes do fim do mês.`,
-        steps: budgetAheadSteps(stepCtxFor()),
-      })
-    }
-  }
-
   // Campanha sem nenhum lead já tem um alerta próprio: tira cartões repetidos dela.
   const zeroIds = new Set(actions.filter((a) => a.id.startsWith('zero:')).map((a) => a.campaign?.id))
   const deduped = actions.filter((a) => a.id.startsWith('zero:') || !a.campaign || !zeroIds.has(a.campaign.id))
@@ -422,37 +385,6 @@ export function buildActions(enriched: EnrichedCampaignItem[], options: BuildOpt
 /** Soma do dinheiro em jogo por semana (só das ações que têm estimativa). */
 export function totalMoneyAtStake(actions: ActionItem[]): number {
   return actions.reduce((sum, action) => sum + (action.moneyAtStake ?? 0), 0)
-}
-
-export interface BudgetForecast {
-  target: number
-  spent: number
-  /** Quanto já era esperado ter gastado até hoje, se o ritmo fosse parelho. */
-  expected: number
-  /** Gasto previsto no fim do mês, no ritmo atual. */
-  projected: number
-  /** Dia do mês em que a verba acaba no ritmo atual (null se dura até o fim do mês). */
-  exhaustDay: number | null
-  daysInMonth: number
-  today: number
-  state: 'over' | 'ahead' | 'ok'
-}
-
-/** Previsão de verba do mês a partir da meta de investimento e do gasto até hoje. */
-export function budgetForecast(goal: GoalPace | null | undefined, now = new Date()): BudgetForecast | null {
-  if (!goal?.spendTarget || goal.spendTarget <= 0) return null
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-  const today = now.getDate()
-  const rate = goal.monthSpend / today
-  const projected = rate * daysInMonth
-  const expected = goal.spendTarget * (today / daysInMonth)
-  let exhaustDay: number | null = null
-  if (rate > 0 && goal.monthSpend < goal.spendTarget) {
-    const day = Math.ceil(goal.spendTarget / rate)
-    if (day <= daysInMonth) exhaustDay = Math.max(today, day)
-  }
-  const state = goal.monthSpend > goal.spendTarget ? 'over' : goal.monthSpend > expected * 1.2 ? 'ahead' : 'ok'
-  return { target: goal.spendTarget, spent: goal.monthSpend, expected, projected, exhaustDay, daysInMonth, today, state }
 }
 
 export interface Health {

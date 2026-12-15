@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { vendaValida, vendasNoPeriodo, periodoAnterior, variacao, fraseDoPeriodo } from './inicio.js'
+import { vendaValida, vendasNoPeriodo, receitaPorDia, periodoAnterior, variacao } from './inicio.js'
 
 const local = (dia, hora = 12) => {
   const [a, m, d] = dia.split('-').map(Number)
@@ -31,14 +31,24 @@ test('período anterior tem o mesmo tamanho e termina na véspera', () => {
   assert.deepEqual(periodoAnterior('2026-03-01', '2026-03-01'), { since: '2026-02-28', until: '2026-02-28', dias: 1 })
 })
 
-test('variação e frase do período', () => {
+test('variação entre períodos', () => {
   assert.equal(variacao(150, 100), 50)
   assert.equal(variacao(5, 0), 100)
   assert.equal(variacao(0, 0), null)
   assert.equal(variacao(5, null), null)
-  assert.equal(
-    fraseDoPeriodo({ rotulo: 'Últimos 7 dias', vendas: 3, leads: 1, pendencias: 2 }),
-    'Últimos 7 dias: 3 vendas e 1 lead. 2 coisas pedem sua atenção.',
-  )
-  assert.equal(fraseDoPeriodo({ rotulo: 'Hoje', vendas: 1, leads: null, pendencias: 0 }), 'Hoje: 1 venda. Nada pendente por aqui.')
+})
+
+test('receita por dia preenche os dias sem venda e ignora canceladas', () => {
+  const compras = [
+    { status: 'aprovado', valor: 100, createdAt: local('2026-02-27') },
+    { status: 'aprovado', valor: 50, createdAt: local('2026-02-27', 20) },
+    { status: 'cancelado', valor: 900, createdAt: local('2026-02-28') },
+    { status: 'aprovado', valor: 70, createdAt: local('2026-03-01') },
+    { status: 'aprovado', valor: 10, createdAt: local('2026-03-02') },
+  ]
+  assert.deepEqual(receitaPorDia(compras, '2026-02-27', '2026-03-01'), [
+    { date: '2026-02-27', receita: 150 },
+    { date: '2026-02-28', receita: 0 },
+    { date: '2026-03-01', receita: 70 },
+  ])
 })

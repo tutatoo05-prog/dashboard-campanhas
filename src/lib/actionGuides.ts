@@ -71,7 +71,7 @@ export const metaLinks = {
 export const painelLinks = {
   leads: (): ActionLink => ({ label: 'Abrir Leads no painel', href: '/leads' }),
   registros: (): ActionLink => ({ label: 'Abrir Registros no painel', href: '/registros' }),
-  dashboard: (): ActionLink => ({ label: 'Abrir o Dashboard (Meta do mês)', href: '/' }),
+  dashboard: (): ActionLink => ({ label: 'Abrir o Início', href: '/' }),
   comparar: (): ActionLink => ({ label: 'Comparar períodos', href: '/compare' }),
 }
 
@@ -312,17 +312,10 @@ export function leadsDownSteps(ctx: StepContext): ActionStep[] {
   ]
 }
 
-export function budgetOverSteps(ctx: StepContext): ActionStep[] {
-  return [
-    step('Reduza os orçamentos diários, começando pelas campanhas de pior custo por lead.', COMO_REDUZIR, [metaLinks.todas(ctx.accountId)]),
-    step('Ou, se o gasto maior foi planejado, aumente a meta do mês.', 'No Dashboard, o cartão "Meta do mês" tem o botão de editar a verba prevista.', [painelLinks.dashboard()]),
-  ]
-}
-
 export function budgetAheadSteps(ctx: StepContext): ActionStep[] {
   return [
     step('Reduza os orçamentos das campanhas com pior custo por lead.', COMO_REDUZIR, [metaLinks.todas(ctx.accountId)]),
-    step('Evite subir orçamentos até voltar ao ritmo.', 'O Dashboard mostra o ritmo de gasto do mês e o dia em que a verba acabaria.', [painelLinks.dashboard()]),
+    step('Evite subir orçamentos até voltar ao ritmo.', 'O Início mostra quanto já foi gasto em "Este mês".', [painelLinks.dashboard()]),
   ]
 }
 

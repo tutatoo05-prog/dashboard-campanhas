@@ -121,13 +121,6 @@ export interface AdAccountsResponse {
   permissionWarning: PermissionWarning | null
 }
 
-export interface Goal {
-  accountId: string
-  month: string
-  spendTarget: number | null
-  cplTarget: number | null
-}
-
 export interface Lead {
   /** Chave da pessoa nas anotações (e:<e-mail> ou t:<telefone>). */
   chave?: string

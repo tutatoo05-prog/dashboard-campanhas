@@ -5,16 +5,15 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchAdAccounts, fetchMetaInsights } from '@/services/dataService.ts'
 import { fetchPurchases } from '@/services/purchaseService.ts'
 import { fetchRecuperacao } from '@/services/recuperacaoService.ts'
-import { fraseDoPeriodo, periodoAnterior, variacao, vendasNoPeriodo } from '@/lib/inicio.js'
+import { periodoAnterior, receitaPorDia, somarDias, variacao, vendasNoPeriodo } from '@/lib/inicio.js'
 import { computeSummary, buildInsights, TONE_CLASSES } from '@/lib/analysis.js'
 import { pushRecentAccount, sortAccountsByRecent } from '@/lib/recentAccounts.ts'
-import { formatCurrency, formatNumber, formatPercent, formatDecimal } from '@/lib/format.ts'
+import { formatCurrency, formatNumber, formatDecimal } from '@/lib/format.ts'
 import { defaultCustomRange, resolveExplicitRange } from '@/lib/period.ts'
 import { aggregateDailySeries } from '@/lib/dailySeries.ts'
-import { TrendCharts } from '@/components/charts/TrendCharts.tsx'
-import { GoalCard } from '@/components/goals/GoalCard.tsx'
-import { Sparkline } from '@/components/dashboard/KpiCard.tsx'
-import { Reveal } from '@/components/mascot/Reveal.tsx'
+import { GraficoWidget } from '@/components/dashboard/GraficoWidget.tsx'
+import { SeletorConta, SeletorPeriodo } from '@/components/dashboard/PainelControles.tsx'
+import { GastoVolta, MiniBarras, ReceitaGrafico } from '@/components/dashboard/WidgetGraficos.tsx'
 import { CampaignDetail } from '@/components/campaign/CampaignDrawer.tsx'
 import { CampaignSalesModal, type CampaignSalesRow } from '@/components/dashboard/CampaignSalesModal.tsx'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
@@ -24,7 +23,6 @@ import { leadsHint } from '@/lib/leadsHint.ts'
 import { useAuthStore } from '@/store/authStore.ts'
 import { useAccountThemeStore } from '@/store/accountThemeStore.ts'
 import { usePlatformStore } from '@/store/platformStore.ts'
-import { PlatformSelect } from '@/components/layout/PlatformSelect.tsx'
 import { PlatformComingSoon } from '@/components/layout/PlatformComingSoon.tsx'
 import type { CampaignItem, EnrichedCampaignItem, InsightCard, Level, Period, Purchase } from '@/types'
 
@@ -85,18 +83,6 @@ function matchSalesToCampaigns(campaigns: CampaignItem[], purchases: Purchase[])
 
   return [...rows.values()].filter((row) => row.sales > 0 || row.spend > 0).sort((a, b) => b.sales - a.sales)
 }
-
-const PERIOD_OPTIONS: { value: Period; label: string }[] = [
-  { value: 'today', label: 'Hoje' },
-  { value: 'yesterday', label: 'Ontem' },
-  { value: 'last7', label: 'Últimos 7 dias' },
-  { value: 'last30', label: 'Últimos 30 dias' },
-  { value: 'this_month', label: 'Este mês' },
-  { value: 'last_month', label: 'Mês passado' },
-  { value: 'prev7', label: '7 dias anteriores' },
-  { value: 'prev30', label: '30 dias anteriores' },
-  { value: 'custom', label: 'Personalizado' },
-]
 
 /** Período usado como base de comparação nos KPIs. */
 const PREVIOUS_PERIOD: Partial<Record<Period, Period>> = {
@@ -174,38 +160,16 @@ function SortHeader({
   )
 }
 
-/** Períodos que ficam à mão no controle segmentado; o resto fica em "Outro período". */
-const MAIN_PERIODS: { value: Period; label: string }[] = [
-  { value: 'today', label: 'Hoje' },
-  { value: 'last7', label: '7 dias' },
-  { value: 'last30', label: '30 dias' },
-  { value: 'this_month', label: 'Este mês' },
-]
-
-/** Como o período aparece na frase do topo. */
-const PERIOD_PHRASE: Partial<Record<Period, string>> = {
-  today: 'Hoje',
-  yesterday: 'Ontem',
-  last7: 'Nos últimos 7 dias',
-  last30: 'Nos últimos 30 dias',
-  this_month: 'Neste mês',
-  last_month: 'No mês passado',
-  prev7: 'Nos 7 dias anteriores',
-  prev30: 'Nos 30 dias anteriores',
-  custom: 'No período escolhido',
-}
-
 const TOP_ROWS = 5
 
 function DeltaLine({ value, higherIsBetter = true }: { value: number | null; higherIsBetter?: boolean | null }) {
-  if (value == null) return <span className="ini-delta">sem comparação</span>
+  if (value == null) return null
   const flat = Math.abs(value) < 0.5
   const good = higherIsBetter === null || flat ? null : higherIsBetter ? value > 0 : value < 0
   return (
-    <span className={`ini-delta ${good === true ? 'ini-delta-good' : good === false ? 'ini-delta-bad' : ''}`}>
+    <span title="Comparado ao período anterior" className={`ini-delta ${good === true ? 'ini-delta-good' : good === false ? 'ini-delta-bad' : ''}`}>
       <i className={`fa-solid ${flat ? 'fa-minus' : value > 0 ? 'fa-arrow-up' : 'fa-arrow-down'}`} aria-hidden />
-      {flat ? 'igual' : `${Math.abs(value).toFixed(Math.abs(value) >= 100 ? 0 : 1)}%`}
-      <span className="ini-delta-note"> vs. antes</span>
+      {flat ? 'igual' : `${formatDecimal(Math.abs(value), Math.abs(value) >= 10 ? 0 : 1)}%`}
     </span>
   )
 }
@@ -218,14 +182,16 @@ interface TileProps {
   sub?: string
   delta: number | null
   higherIsBetter?: boolean | null
-  spark?: number[]
+  /** Desenho no pé do cartão (barras do período). */
+  grafico?: ReactNode
+  className?: string
   to?: string
   loading?: boolean
   hint: string
 }
 
 /** Cartão grande do resumo: rótulo, número, variação e, quando dá, para onde ir ver mais. */
-function ResumoTile({ label, icon, cor, value, sub, delta, higherIsBetter, spark, to, loading, hint }: TileProps) {
+function ResumoTile({ label, icon, cor, value, sub, delta, higherIsBetter, grafico, className = '', to, loading, hint }: TileProps) {
   const body = (
     <>
       <span className="ini-tile-head">
@@ -240,19 +206,15 @@ function ResumoTile({ label, icon, cor, value, sub, delta, higherIsBetter, spark
         {!loading && <DeltaLine value={delta} higherIsBetter={higherIsBetter} />}
         {sub && <span className="ini-tile-sub">{sub}</span>}
       </span>
-      {spark && spark.length > 1 && !loading && (
-        <span className="ini-tile-spark">
-          <Sparkline values={spark} stroke={cor} />
-        </span>
-      )}
+      {!loading && grafico}
     </>
   )
   return to ? (
-    <Link to={to} className="ini-tile" title={hint} aria-label={`${label}: ${value}. ${hint}`}>
+    <Link to={to} className={`ini-tile ${className}`} style={{ '--ico': cor } as CSSProperties} title={hint} aria-label={`${label}: ${value}. ${hint}`}>
       {body}
     </Link>
   ) : (
-    <div className="ini-tile" title={hint}>
+    <div className={`ini-tile ${className}`} style={{ '--ico': cor } as CSSProperties} title={hint}>
       {body}
     </div>
   )
@@ -262,49 +224,48 @@ interface Pendencia {
   id: string
   icon: string
   cor: string
-  title: string
-  detail: string
+  quantidade: number
+  label: string
   to?: string
   onClick?: () => void
 }
 
-/** Linha de lista no estilo dos Ajustes: ícone colorido, título, detalhe e a setinha. */
-function ListaItem({ item }: { item: Pendencia }) {
+/** Uma parte do cartão "Precisa de você": ícone, número e nome. O toque leva para onde resolver. */
+function PendenciaItem({ item }: { item: Pendencia }) {
   const inner = (
     <>
-      <span className="ini-lista-ico" style={{ '--ico': item.cor } as CSSProperties} aria-hidden>
+      <span className="ini-tile-ico pend-ico" style={{ '--ico': item.cor } as CSSProperties} aria-hidden>
         <i className={`fa-solid ${item.icon}`} />
       </span>
-      <span className="ini-lista-txt">
-        <b>{item.title}</b>
-        <small>{item.detail}</small>
+      <span className="pend-txt">
+        <b>{formatNumber(item.quantidade)}</b>
+        <span>{item.label}</span>
       </span>
-      <i className="fa-solid fa-chevron-right ini-lista-go" aria-hidden />
+      <i className="fa-solid fa-chevron-right ini-tile-go" aria-hidden />
     </>
   )
   return item.to ? (
-    <Link to={item.to} className="ini-lista-item">
+    <Link to={item.to} className="pend-item">
       {inner}
     </Link>
   ) : (
-    <button type="button" className="ini-lista-item" onClick={item.onClick}>
+    <button type="button" className="pend-item" onClick={item.onClick}>
       {inner}
     </button>
   )
 }
 
-/** Seção que abre e fecha (leituras longas ficam guardadas até a pessoa pedir). */
-function Gaveta({ id, icon, cor, title, detail, children }: { id: string; icon: string; cor: string; title: string; detail: string; children: ReactNode }) {
+/** Widget que abre e fecha: fechado ocupa meia linha, aberto ocupa a linha toda. */
+function Gaveta({ id, icon, cor, title, children }: { id: string; icon: string; cor: string; title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
-    <section className="surface-card ini-gaveta">
+    <section className={`wg-card ini-gaveta ${open ? 'wg-4' : 'wg-2'}`}>
       <button type="button" className="ini-gaveta-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
         <span className="ini-lista-ico" style={{ '--ico': cor } as CSSProperties} aria-hidden>
           <i className={`fa-solid ${icon}`} />
         </span>
         <span className="ini-lista-txt">
           <b>{title}</b>
-          <small>{detail}</small>
         </span>
         <i className={`fa-solid fa-chevron-down ini-lista-go ${open ? 'ini-girado' : ''}`} aria-hidden />
       </button>
@@ -394,7 +355,22 @@ export default function DashboardPage() {
     })
   }, [allRanked, search, rankFilter, sort])
 
-  const visibleRows = showAllRows ? ranked : ranked.slice(0, TOP_ROWS)
+  const topRows = allRanked.slice(0, TOP_ROWS)
+  const maxLeads = Math.max(1, ...topRows.map((item) => item.leads))
+
+  function fecharTabela() {
+    setSearch('')
+    setRankFilter('all')
+    setShowAllRows(false)
+  }
+
+  function abrirTabela(filtro: RankFilter) {
+    setRankFilter(filtro)
+    setShowAllRows(true)
+    // A tabela só existe depois de aberta: espera ela entrar na tela para rolar até lá.
+    setTimeout(() => rankingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }
+
   const selectedItem = selectedId ? (allRanked.find((item) => item.id === selectedId) ?? null) : null
   const dailySeries = useMemo(() => aggregateDailySeries(insightsQuery.data?.dailyByCampaign), [insightsQuery.data])
 
@@ -425,6 +401,13 @@ export default function DashboardPage() {
     }
   }, [purchasesQuery.data, range.ok, range.since, range.until])
 
+  // Um dia só não forma curva: aí o gráfico mostra os 7 dias que terminam nele.
+  const receitaDiaria = useMemo(() => {
+    if (!range.ok || !range.since || !range.until || !purchasesQuery.data) return []
+    const desde = range.since === range.until ? somarDias(range.until, -6) : range.since
+    return receitaPorDia(purchasesQuery.data, desde, range.until)
+  }, [purchasesQuery.data, range.ok, range.since, range.until])
+
   const salesByCampaign = useMemo(() => {
     const campaigns = (insightsQuery.data?.campaigns ?? []) as CampaignItem[]
     return matchSalesToCampaigns(campaigns, purchasesQuery.data ?? [])
@@ -448,13 +431,9 @@ export default function DashboardPage() {
         id: 'campanhas',
         icon: 'fa-bullhorn',
         cor: '#d62828',
-        title: `${problemas.length} ${problemas.length === 1 ? 'campanha pede' : 'campanhas pedem'} ajuste`,
-        detail: problemas.slice(0, 2).map((item) => item.name).join(' · '),
-        onClick: () => {
-          setRankFilter('attention')
-          setShowAllRows(true)
-          rankingRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        },
+        quantidade: problemas.length,
+        label: problemas.length === 1 ? 'Campanha com problema' : 'Campanhas com problema',
+        onClick: () => abrirTabela('attention'),
       })
     }
     const motivos = recuperacaoQuery.data?.resumo.porMotivo
@@ -463,8 +442,8 @@ export default function DashboardPage() {
         id: 'pix',
         icon: 'fa-qrcode',
         cor: '#2a9d8f',
-        title: `${motivos.pix_boleto.abertos} Pix/boleto sem pagar`,
-        detail: `${formatCurrency(motivos.pix_boleto.valorAberto)} esperando — um lembrete costuma resolver`,
+        quantidade: motivos.pix_boleto.abertos,
+        label: 'Pix ou boleto sem pagar',
         to: '/recuperacao?motivo=pix_boleto',
       })
     }
@@ -473,8 +452,8 @@ export default function DashboardPage() {
         id: 'carrinho',
         icon: 'fa-cart-arrow-down',
         cor: '#ff9500',
-        title: `${motivos.abandono.abertos} ${motivos.abandono.abertos === 1 ? 'carrinho abandonado' : 'carrinhos abandonados'}`,
-        detail: `${formatCurrency(motivos.abandono.valorAberto)} em jogo`,
+        quantidade: motivos.abandono.abertos,
+        label: motivos.abandono.abertos === 1 ? 'Carrinho abandonado' : 'Carrinhos abandonados',
         to: '/recuperacao?motivo=abandono',
       })
     }
@@ -484,24 +463,16 @@ export default function DashboardPage() {
         id: 'cancelamentos',
         icon: 'fa-rotate-left',
         cor: '#6c5ce7',
-        title: `${outros} ${outros === 1 ? 'cancelamento ou reembolso' : 'cancelamentos ou reembolsos'}`,
-        detail: 'Vale uma conversa antes de perder o aluno',
+        quantidade: outros,
+        label: outros === 1 ? 'Cancelamento ou reembolso' : 'Cancelamentos e reembolsos',
         to: '/recuperacao?motivo=cancelamento',
       })
     }
     return lista
   }, [allRanked, metaReady, recuperacaoQuery.data])
 
-  const frase = fraseDoPeriodo({
-    rotulo: PERIOD_PHRASE[period] ?? 'No período',
-    vendas: vendas?.atual.quantidade ?? null,
-    leads: metaReady ? summary.totals.leads : null,
-    pendencias: pendencias.length,
-  })
-
   const roas = metaReady && summary.totals.spend > 0 && vendas ? vendas.atual.receita / summary.totals.spend : null
   const roasAntes = previousTotals && previousTotals.spend > 0 && vendas ? vendas.anterior.receita / previousTotals.spend : null
-  const isMainPeriod = MAIN_PERIODS.some((option) => option.value === period)
 
   return (
     <div className="space-y-6 sm:space-y-8 ini">
@@ -510,83 +481,12 @@ export default function DashboardPage() {
           {getGreeting()}, {getDisplayName(user)}
         </p>
         <Typewriter as="h2" className="section-title mt-1" text="Seu painel" />
-        <p className="ini-frase" aria-live="polite">
-          {frase || 'Carregando o resumo do período…'}
-        </p>
 
-        {isMeta && (
-          <div className="ini-controles">
-            <div className="seg" role="group" aria-label="Período">
-              {MAIN_PERIODS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => setPeriod(option.value)}
-                  aria-pressed={period === option.value}
-                  className={`seg-btn ${period === option.value ? 'seg-btn-active' : ''}`}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <select
-              className={`filter-select ini-outro ${isMainPeriod ? '' : 'ini-outro-on'}`}
-              aria-label="Outro período"
-              value={isMainPeriod ? '' : period}
-              onChange={(event) => event.target.value && setPeriod(event.target.value as Period)}
-            >
-              <option value="">Outro período…</option>
-              {PERIOD_OPTIONS.filter((option) => !MAIN_PERIODS.some((main) => main.value === option.value)).map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            {period === 'custom' && (
-              <div className="filter-dates">
-                <input
-                  type="date"
-                  className="filter-select"
-                  aria-label="De"
-                  value={customRange.since}
-                  max={customRange.until}
-                  onChange={(event) => setCustomRange((prev) => ({ ...prev, since: event.target.value }))}
-                />
-                <span className="text-zinc-600">—</span>
-                <input
-                  type="date"
-                  className="filter-select"
-                  aria-label="Até"
-                  value={customRange.until}
-                  min={customRange.since}
-                  onChange={(event) => setCustomRange((prev) => ({ ...prev, until: event.target.value }))}
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="ini-contexto">
-          <PlatformSelect />
-          {isMeta && accounts.length > 1 && (
-            <select
-              className="filter-select ini-conta"
-              aria-label="Conta de anúncios"
-              title={selectedAccountName ?? ''}
-              value={resolvedAccountId ?? ''}
-              onChange={(event) => handleAccountChange(event.target.value)}
-            >
-              {accounts.map((account) => (
-                <option key={account.id} value={account.id}>
-                  {account.name}
-                </option>
-              ))}
-            </select>
+        <div className="ini-controles">
+          {isMeta && (
+            <SeletorPeriodo period={period} intervalo={customRange} onPeriod={setPeriod} onIntervalo={setCustomRange} />
           )}
-          {isMeta && accounts.length === 1 && <span className="ini-conta-nome">{selectedAccountName}</span>}
-          <Link to="/compare" className="ini-link">
-            <i className="fa-solid fa-scale-balanced" aria-hidden /> Comparar períodos
-          </Link>
+          <SeletorConta contas={accounts} contaId={resolvedAccountId} onConta={handleAccountChange} />
         </div>
       </PageHero>
 
@@ -601,12 +501,12 @@ export default function DashboardPage() {
         </section>
       )}
 
-      {/* 1. O essencial do período, em quatro números. */}
+      {/* 1. O essencial do período, em cinco widgets. */}
       <section
         className="ini-resumo"
         aria-label="Resumo do período"
         data-tour="Resumo"
-        data-tour-text="Os quatro números que importam no período: receita, leads, investimento e retorno. Toque num cartão para ver os detalhes."
+        data-tour-text="Os números do período. Toque para ver mais."
       >
         <ResumoTile
           label="Receita"
@@ -615,6 +515,8 @@ export default function DashboardPage() {
           value={vendas ? formatCurrency(vendas.atual.receita) : '—'}
           sub={vendas ? `${formatNumber(vendas.atual.quantidade)} ${vendas.atual.quantidade === 1 ? 'venda' : 'vendas'}` : undefined}
           delta={vendas ? variacao(vendas.atual.receita, vendas.anterior.receita) : null}
+          className="ini-tile-g"
+          grafico={receitaDiaria.length > 1 ? <ReceitaGrafico data={receitaDiaria} /> : undefined}
           to="/purchases"
           loading={purchasesQuery.isLoading}
           hint="Vendas aprovadas no período, pela data da venda. Abre Compras."
@@ -624,9 +526,8 @@ export default function DashboardPage() {
           icon="fa-user-plus"
           cor="#2a7fff"
           value={metaReady ? formatNumber(summary.totals.leads) : '—'}
-          sub={metaReady && summary.totals.leads > 0 ? `${formatCurrency(summary.totals.cpl)} por lead` : undefined}
           delta={metaReady ? variacao(summary.totals.leads, previousTotals?.leads ?? null) : null}
-          spark={metaReady ? dailySeries.map((d) => d.leads) : undefined}
+          grafico={metaReady ? <MiniBarras valores={dailySeries.map((d) => d.leads)} cor="#2a7fff" /> : undefined}
           to="/leads"
           loading={isMeta && isLoading}
           hint="Leads que os anúncios trouxeram no período. Abre Leads."
@@ -636,68 +537,61 @@ export default function DashboardPage() {
           icon="fa-coins"
           cor="#ff9500"
           value={metaReady ? formatCurrency(summary.totals.spend) : '—'}
-          sub={metaReady ? `CTR ${formatPercent(summary.totals.ctr)} · CPC ${formatCurrency(summary.totals.cpc)}` : undefined}
           delta={metaReady ? variacao(summary.totals.spend, previousTotals?.spend ?? null) : null}
           higherIsBetter={null}
-          spark={metaReady ? dailySeries.map((d) => d.spend) : undefined}
+          grafico={metaReady ? <MiniBarras valores={dailySeries.map((d) => d.spend)} cor="#ff9500" /> : undefined}
           loading={isMeta && isLoading}
           hint="Quanto foi gasto em anúncios no período."
+        />
+        <ResumoTile
+          label="Custo por lead"
+          icon="fa-tag"
+          cor="#ff375f"
+          value={metaReady && summary.totals.leads > 0 ? formatCurrency(summary.totals.cpl) : '—'}
+          delta={metaReady && summary.totals.leads > 0 && previousTotals?.leads ? variacao(summary.totals.cpl, previousTotals.cpl) : null}
+          higherIsBetter={false}
+          grafico={metaReady ? <MiniBarras valores={dailySeries.map((d) => d.cpl ?? 0)} cor="#ff375f" /> : undefined}
+          loading={isMeta && isLoading}
+          hint="Quanto custou cada lead no período. Menor é melhor."
         />
         <ResumoTile
           label="Retorno"
           icon="fa-arrow-trend-up"
           cor="#9b5de5"
           value={roas != null ? `${formatDecimal(roas)}x` : '—'}
-          sub={roas != null ? `Cada R$ 1 em anúncio voltou ${formatCurrency(roas)}` : 'Receita dividida pelo investimento'}
           delta={roas != null ? variacao(roas, roasAntes) : null}
+          grafico={roas != null && vendas ? <GastoVolta gasto={summary.totals.spend} volta={vendas.atual.receita} /> : undefined}
           loading={(isMeta && isLoading) || purchasesQuery.isLoading}
           hint="Receita do período dividida pelo investimento do período."
         />
       </section>
 
-      {/* 2. O que precisa de você agora, ao lado da meta do mês. */}
-      <div className="ini-duas">
-        <section className="surface-card ini-pend" aria-labelledby="ini-pend-titulo">
-          <div className="ini-sec-head">
-            <div>
-              <p className="section-label">Agora</p>
-              <h3 id="ini-pend-titulo" className="section-title">
-                Precisa de você
-              </h3>
-            </div>
-            {pendencias.length > 0 && <span className="ini-badge">{pendencias.length}</span>}
-          </div>
-          {recuperacaoQuery.isLoading && !pendencias.length ? (
-            <div className="space-y-2" aria-busy="true">
-              <div className="skeleton h-12 w-full" />
-              <div className="skeleton h-12 w-full" />
-            </div>
-          ) : pendencias.length ? (
-            <ul className="ini-lista">
-              {pendencias.map((item) => (
-                <li key={item.id}>
-                  <ListaItem item={item} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="ini-vazio">
-              <i className="fa-solid fa-circle-check" aria-hidden />
-              <b>Tudo em dia</b>
-              <small>Nenhuma campanha com problema e ninguém esperando na recuperação.</small>
-            </div>
-          )}
-          <Link to="/acoes" className="ini-link ini-link-fim">
-            Abrir a Central de Ações <i className="fa-solid fa-arrow-right" aria-hidden />
+      {/* 2. O que precisa de você agora: um cartão só, dividido em partes iguais. */}
+      <section className="wg-card pend" aria-labelledby="ini-pend-titulo" data-tour="Precisa de você" data-tour-text="O que está parado esperando você. Toque para resolver.">
+        <div className="wg-head">
+          <h3 id="ini-pend-titulo" className="wg-titulo">
+            Precisa de você
+          </h3>
+          <Link to="/acoes" className="ini-link">
+            Ver ações
           </Link>
-        </section>
-
-        {isMeta && (
-          <Reveal index={1} tour="Meta do mês" tourText="Quanto do orçamento e dos leads da meta já foi usado neste mês.">
-            <GoalCard accountId={resolvedAccountId} />
-          </Reveal>
+        </div>
+        {pendencias.length ? (
+          <div className="pend-grade">
+            {pendencias.map((item) => (
+              <PendenciaItem key={item.id} item={item} />
+            ))}
+          </div>
+        ) : recuperacaoQuery.isLoading || (isMeta && isLoading) ? (
+          <div className="skeleton pend-skel" aria-busy="true" />
+        ) : recuperacaoQuery.error || (isMeta && loadError) ? (
+          <p className="pend-aviso">Não consegui conferir as pendências agora.</p>
+        ) : (
+          <p className="pend-aviso pend-ok">
+            <i className="fa-solid fa-circle-check" aria-hidden /> Tudo em dia
+          </p>
         )}
-      </div>
+      </section>
 
       {isMeta && isLoading && !loadError && (
         <div className="surface-card p-5" aria-busy="true" aria-label="Carregando dados da conta">
@@ -707,24 +601,53 @@ export default function DashboardPage() {
       )}
 
       {metaReady && (
-        <>
-          {/* 3. Como o período andou, dia a dia. */}
-          <Reveal index={2} tour="Tendência diária" tourText="Investimento, leads e custo por lead dia a dia.">
-            <TrendCharts data={dailySeries} />
-          </Reveal>
+        <div className="wg">
+          {/* 3. Um gráfico e as 5 melhores campanhas. */}
+          <GraficoWidget data={dailySeries} />
 
-          {/* 4. Campanhas: as 5 que mais importam; o resto a um toque. */}
-          <Reveal
-            as="section"
-            index={3}
-            className="surface-card overflow-hidden"
-            tour="Campanhas"
-            tourText="Cada campanha com nota, veredito e custo por lead. Toque numa linha para ver os detalhes."
+          <section
+            className="wg-card wg-2 wg-lista-card"
+            aria-labelledby="ini-top-titulo"
+            data-tour="Campanhas"
+            data-tour-text="As campanhas com a melhor nota. Toque numa para ver os detalhes."
           >
-            <section ref={rankingRef} aria-labelledby="ini-rank-titulo" className="ini-rank">
+            <div className="wg-head">
+              <h3 id="ini-top-titulo" className="wg-titulo">
+                Melhores {LEVEL_OPTIONS.find((option) => option.value === level)?.label.toLowerCase()}
+              </h3>
+              {allRanked.length > 0 && (
+                <button type="button" className="ini-link" aria-expanded={showAllRows} onClick={() => (showAllRows ? fecharTabela() : abrirTabela('all'))}>
+                  {showAllRows ? 'Fechar tabela' : 'Ver todas'}
+                </button>
+              )}
+            </div>
+            {topRows.length ? (
+              <ul className="wg-lista">
+                {topRows.map((item) => (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => setSelectedId(item.id)} title={`${item.name} · ${item.analysis.primary.label}`}>
+                      <span aria-hidden>{item.analysis.primary.emoji}</span>
+                      <span className="wg-nome">
+                        {item.name}
+                        <i className="wg-barra" data-sensivel style={{ width: `${(item.leads / maxLeads) * 100}%` }} aria-hidden />
+                      </span>
+                      <b title={leadsHint(item) ?? undefined}>
+                        {formatNumber(item.leads)} <small>{item.leads === 1 ? 'lead' : 'leads'}</small>
+                      </b>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="wg-vazio">Nenhuma campanha no período.</p>
+            )}
+          </section>
+
+          {/* 4. Tabela completa: só quando a pessoa pede. */}
+          {showAllRows && (
+            <section ref={rankingRef} aria-labelledby="ini-rank-titulo" className="surface-card overflow-hidden ini-rank wg-4">
               <div className="ini-sec-head p-4 pb-2">
                 <div className="min-w-0">
-                  <p className="section-label">Ranking por nota</p>
                   <h3 id="ini-rank-titulo" className="section-title">
                     {LEVEL_OPTIONS.find((option) => option.value === level)?.label}
                   </h3>
@@ -744,56 +667,54 @@ export default function DashboardPage() {
                 </div>
               </div>
 
-              {showAllRows && (
-                <div className="rank-toolbar">
-                  <div className="rank-search">
-                    <i className="fa-solid fa-magnifying-glass" />
-                    <input
-                      type="search"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      placeholder="Buscar pelo nome…"
-                      aria-label="Buscar pelo nome"
-                    />
-                  </div>
-                  <div className="seg" role="group" aria-label="Filtrar">
-                    {RANK_FILTERS.map((option) => (
-                      <button
-                        key={option.value}
-                        type="button"
-                        className={`seg-btn ${rankFilter === option.value ? 'seg-btn-active' : ''}`}
-                        onClick={() => setRankFilter(option.value)}
-                        aria-pressed={rankFilter === option.value}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                  <button
-                    type="button"
-                    className="chip-btn"
-                    onClick={() =>
-                      exportCsv(
-                        `ranking-${level}-${period}.csv`,
-                        ['Nome', 'Status', 'Veredito', 'Gasto', 'CTR', 'Leads', 'CPL', 'Nota'],
-                        ranked.map((item) => [
-                          item.name,
-                          item.status,
-                          item.analysis.primary.label,
-                          item.spend,
-                          item.ctr,
-                          item.leads,
-                          item.leads > 0 ? item.cpl : '',
-                          item.analysis.score,
-                        ]),
-                      )
-                    }
-                  >
-                    <i className="fa-solid fa-download mr-1.5" aria-hidden />
-                    CSV
-                  </button>
+              <div className="rank-toolbar">
+                <div className="rank-search">
+                  <i className="fa-solid fa-magnifying-glass" />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(event) => setSearch(event.target.value)}
+                    placeholder="Buscar pelo nome…"
+                    aria-label="Buscar pelo nome"
+                  />
                 </div>
-              )}
+                <div className="seg" role="group" aria-label="Filtrar">
+                  {RANK_FILTERS.map((option) => (
+                    <button
+                      key={option.value}
+                      type="button"
+                      className={`seg-btn ${rankFilter === option.value ? 'seg-btn-active' : ''}`}
+                      onClick={() => setRankFilter(option.value)}
+                      aria-pressed={rankFilter === option.value}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className="chip-btn"
+                  onClick={() =>
+                    exportCsv(
+                      `ranking-${level}-${period}.csv`,
+                      ['Nome', 'Status', 'Veredito', 'Gasto', 'CTR', 'Leads', 'CPL', 'Nota'],
+                      ranked.map((item) => [
+                        item.name,
+                        item.status,
+                        item.analysis.primary.label,
+                        item.spend,
+                        item.ctr,
+                        item.leads,
+                        item.leads > 0 ? item.cpl : '',
+                        item.analysis.score,
+                      ]),
+                    )
+                  }
+                >
+                  <i className="fa-solid fa-download mr-1.5" aria-hidden />
+                  CSV
+                </button>
+              </div>
 
               <div className="overflow-x-auto">
                 <table className="data-table data-table-brief">
@@ -811,7 +732,7 @@ export default function DashboardPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map((item, index) => (
+                    {ranked.map((item, index) => (
                       <tr
                         key={item.id}
                         className="row-click border-b border-zinc-900/80 last:border-0"
@@ -849,7 +770,7 @@ export default function DashboardPage() {
                         </td>
                       </tr>
                     ))}
-                    {!visibleRows.length && (
+                    {!ranked.length && (
                       <tr>
                         <td colSpan={9} className="cell-empty text-center text-zinc-600">
                           {allRanked.length ? 'Nenhum resultado para esse filtro.' : 'Nenhum dado para o período selecionado.'}
@@ -860,33 +781,15 @@ export default function DashboardPage() {
                 </table>
               </div>
 
-              {(ranked.length > TOP_ROWS || showAllRows) && (
-                <button
-                  type="button"
-                  className="ini-mais"
-                  aria-expanded={showAllRows}
-                  onClick={() => {
-                    if (showAllRows) {
-                      setSearch('')
-                      setRankFilter('all')
-                    }
-                    setShowAllRows(!showAllRows)
-                  }}
-                >
-                  {showAllRows ? 'Mostrar só as 5 primeiras' : `Ver todas as ${ranked.length} · buscar, filtrar e exportar`}
-                  <i className={`fa-solid fa-chevron-down ${showAllRows ? 'ini-girado' : ''}`} aria-hidden />
-                </button>
-              )}
             </section>
-          </Reveal>
+          )}
 
           {/* 5. Leituras mais longas: fechadas até a pessoa pedir. */}
           <Gaveta
             id="ini-reco"
             icon="fa-wand-magic-sparkles"
             cor="#9b5de5"
-            title="Recomendações automáticas"
-            detail={`${insightCards.length} leituras sobre onde investir mais, corrigir ou pausar`}
+            title="Recomendações"
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {insightCards.map((card) => (
@@ -907,7 +810,6 @@ export default function DashboardPage() {
             icon="fa-receipt"
             cor="#2ea44f"
             title="Vendas por campanha"
-            detail="Vendas cruzadas com o gasto de cada campanha: custo por venda e retorno"
           >
             <p className="mb-2 text-xs text-zinc-600">O gasto é do período escolhido; as vendas são de todo o histórico da campanha.</p>
             <div className="overflow-x-auto">
@@ -968,7 +870,7 @@ export default function DashboardPage() {
               </table>
             </div>
           </Gaveta>
-        </>
+        </div>
       )}
 
       {salesRow && <CampaignSalesModal row={salesRow} onClose={() => setSalesRow(null)} />}

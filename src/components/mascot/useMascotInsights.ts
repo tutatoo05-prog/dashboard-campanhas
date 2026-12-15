@@ -1,10 +1,9 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchAdAccounts, fetchMetaInsights } from '@/services/dataService.ts'
-import { fetchGoal } from '@/services/goalService.ts'
 import { computeSummary } from '@/lib/analysis.js'
 import { loadSnoozedIds } from '@/lib/actionsProgress.ts'
-import { buildActions, buildBriefing, type ActionItem, type GoalPace, type Totals } from '@/lib/actions.ts'
+import { buildActions, buildBriefing, type ActionItem, type Totals } from '@/lib/actions.ts'
 import { formatCurrency, formatDecimal, formatNumber } from '@/lib/format.ts'
 import { sortAccountsByRecent } from '@/lib/recentAccounts.ts'
 import type { CampaignItem, EnrichedCampaignItem } from '@/types'
@@ -43,7 +42,7 @@ export interface MascotInsights {
 
 /**
  * Dá ao Tatu a mesma leitura dos números que a Central de Ações faz (7 dias contra os 7 anteriores,
- * mais ontem e a meta do mês). Usa as mesmas chaves de cache das páginas, então não duplica chamadas.
+ * mais ontem e o total do mês). Usa as mesmas chaves de cache das páginas, então não duplica chamadas.
  */
 export function useMascotInsights(active: boolean): MascotInsights {
   const accountsQuery = useQuery({ queryKey: ['ad-accounts'], queryFn: fetchAdAccounts, retry: false, enabled: active })
@@ -73,15 +72,8 @@ export function useMascotInsights(active: boolean): MascotInsights {
   })
 
   const monthQuery = useQuery({
-    queryKey: ['meta-insights', accountId, 'this_month', 'goal-card'],
+    queryKey: ['meta-insights', accountId, 'this_month', 'mes'],
     queryFn: () => fetchMetaInsights('this_month', accountId),
-    enabled,
-    retry: false,
-  })
-
-  const goalQuery = useQuery({
-    queryKey: ['goal', accountId, monthKey()],
-    queryFn: () => fetchGoal(accountId as string, monthKey()),
     enabled,
     retry: false,
   })
@@ -119,18 +111,7 @@ export function useMascotInsights(active: boolean): MascotInsights {
         ? (computeSummary(previousItems, { dailyByCampaign: previousQuery.data.dailyByCampaign }).totals as Totals)
         : null
 
-    const goalTarget = goalQuery.data
-    const goal: GoalPace | null =
-      goalTarget && monthTotals
-        ? {
-            spendTarget: goalTarget.spendTarget,
-            cplTarget: goalTarget.cplTarget,
-            monthSpend: monthTotals.spend,
-            monthLeads: monthTotals.leads,
-          }
-        : null
-
-    const actions = buildActions(enriched, { totals, previousTotals, ads: (data.ads ?? []) as CampaignItem[], goal })
+    const actions = buildActions(enriched, { totals, previousTotals, ads: (data.ads ?? []) as CampaignItem[] })
     const briefing = buildBriefing(totals, previousTotals, enriched, actions, 'Nos últimos 7 dias')
 
     // resumo falado: ontem (comparado à média da semana) + o "para hoje" do briefing
@@ -161,7 +142,6 @@ export function useMascotInsights(active: boolean): MascotInsights {
     previousQuery.data,
     yesterdayQuery.data,
     monthQuery.data,
-    goalQuery.data,
     insightsQuery.isLoading,
     accountId,
     error,

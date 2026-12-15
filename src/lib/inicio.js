@@ -1,6 +1,6 @@
 /**
  * Contas da tela Início: vendas de um período (pela data da venda), o período anterior de mesmo tamanho
- * e a frase-resumo do topo. Puro, sem React, para dar para testar.
+ * e a variação entre os dois. Puro, sem React, para dar para testar.
  */
 
 const COMPRA_INVALIDA = /cancel|reembols|chargeback|refund|estorn/i
@@ -36,7 +36,19 @@ export function vendasNoPeriodo(compras, since, until) {
   return { quantidade, receita }
 }
 
-function somarDias(dia, n) {
+/** Receita das vendas válidas dia a dia, de since a until, com zero nos dias sem venda. */
+export function receitaPorDia(compras, since, until) {
+  const dias = new Map()
+  for (let dia = since; dia <= until; dia = somarDias(dia, 1)) dias.set(dia, 0)
+  for (const compra of compras ?? []) {
+    if (!vendaValida(compra) || typeof compra.valor !== 'number') continue
+    const dia = diaDaVenda(compra)
+    if (dias.has(dia)) dias.set(dia, dias.get(dia) + compra.valor)
+  }
+  return [...dias].map(([date, receita]) => ({ date, receita }))
+}
+
+export function somarDias(dia, n) {
   const [a, m, d] = dia.split('-').map(Number)
   return diaLocal(new Date(a, m - 1, d + n))
 }
@@ -54,22 +66,4 @@ export function variacao(atual, anterior) {
   if (anterior == null || !Number.isFinite(anterior)) return null
   if (anterior === 0) return atual > 0 ? 100 : null
   return ((atual - anterior) / anterior) * 100
-}
-
-function plural(n, um, varios) {
-  return `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
-}
-
-/**
- * Frase curta do topo: o que aconteceu no período e o que pede atenção, em linguagem simples.
- * Ex.: "Nos últimos 7 dias: 3 vendas e 120 leads. 2 campanhas pedem ajuste."
- */
-export function fraseDoPeriodo({ rotulo, vendas, leads, pendencias }) {
-  const partes = []
-  if (vendas != null) partes.push(plural(vendas, 'venda', 'vendas'))
-  if (leads != null) partes.push(plural(leads, 'lead', 'leads'))
-  let frase = partes.length ? `${rotulo}: ${partes.join(' e ')}.` : ''
-  if (pendencias > 0) frase += ` ${plural(pendencias, 'coisa pede', 'coisas pedem')} sua atenção.`
-  else if (partes.length) frase += ' Nada pendente por aqui.'
-  return frase.trim()
 }

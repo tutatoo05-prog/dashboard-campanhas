@@ -1,39 +1,13 @@
 /*
- * Central de Ações v2: progresso do dia, modo foco, filtros, passos, dinheiro em jogo, tendência e previsão.
+ * Central de Ações v2: progresso do dia, modo foco, filtros, passos, dinheiro em jogo, e tendência.
  * Só usa os tokens do tema (--card, --line, --shade, --ink...), então vale para o claro e o escuro.
  */
 
-/* ── Saúde + previsão de verba ── */
-.plan-top {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 1.1rem;
-  align-items: stretch;
-}
+/* ── Saúde da conta ── */
+.plan-top { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
 
-@media (max-width: 960px) {
-  .plan-top { grid-template-columns: 1fr; }
-}
-
-.forecast { padding: 1.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
-.forecast-title { font-family: var(--font-display); font-weight: 700; font-size: 1.7rem; line-height: 1.05; color: var(--ink); }
 .small-note { font-size: 0.78rem; font-weight: 600; color: var(--muted); }
 .small-note b { color: var(--ink); }
-
-.forecast-meter {
-  position: relative;
-  height: 16px;
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: var(--white);
-  overflow: hidden;
-  margin-top: 0.3rem;
-}
-.forecast-fill { position: absolute; inset: 0 auto 0 0; display: block; }
-.forecast-ok { background: linear-gradient(90deg, var(--t), var(--y)); }
-.forecast-ahead { background: linear-gradient(90deg, var(--y), var(--o)); }
-.forecast-over { background: var(--r); }
-.forecast-meter u { position: absolute; top: -2px; bottom: -2px; width: 3px; background: var(--r); }
 
 .trend-box { margin-top: 1rem; padding-top: 0.8rem; border-top: 2px dashed var(--line); }
 .trend-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 0.8rem; margin-bottom: 0.3rem; }

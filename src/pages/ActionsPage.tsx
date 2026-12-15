@@ -3,12 +3,10 @@ import { PageHero } from '@/components/flash/PageHero.tsx'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
 import { useQuery, useQueries, useQueryClient } from '@tanstack/react-query'
 import { fetchAdAccounts, fetchMetaInsights } from '@/services/dataService.ts'
-import { fetchGoal } from '@/services/goalService.ts'
 import { computeSummary } from '@/lib/analysis.js'
 import {
   PRIORITY_META,
   accountHealth,
-  budgetForecast,
   buildActions,
   buildBriefing,
   dailyTip,
@@ -18,7 +16,6 @@ import {
   type ActionStep,
   type ActionKind,
   type ActionPriority,
-  type GoalPace,
   type Health,
   type Totals,
 } from '@/lib/actions.ts'
@@ -130,10 +127,6 @@ function alertToAction(alert: RuleAlert, enriched: EnrichedCampaignItem[], ctx: 
   }
 }
 
-function monthKey(): string {
-  const now = new Date()
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-}
 
 /** Feito e passos marcados de cada ação, por conta, guardados no navegador (zeram todo dia). */
 function useActionProgress(accountIds: string[], onDoneChange?: (accountId: string, id: string, value: boolean) => void) {
@@ -534,37 +527,13 @@ export default function ActionsPage() {
     })),
   })
 
-  // meta do mês e tendência de 30 dias só fazem sentido numa conta
-  const monthQuery = useQuery({
-    queryKey: ['meta-insights', resolvedAccountId, 'this_month', 'goal-card'],
-    queryFn: () => fetchMetaInsights('this_month', resolvedAccountId),
-    enabled: Boolean(resolvedAccountId) && !allMode,
-    retry: false,
-  })
-  const goalQuery = useQuery({
-    queryKey: ['goal', resolvedAccountId, monthKey()],
-    queryFn: () => fetchGoal(resolvedAccountId as string, monthKey()),
-    enabled: Boolean(resolvedAccountId) && !allMode,
-    retry: false,
-  })
+  // tendência de 30 dias só faz sentido numa conta
   const trendQuery = useQuery({
     queryKey: ['meta-insights', resolvedAccountId, 'last30', undefined, undefined],
     queryFn: () => fetchMetaInsights('last30', resolvedAccountId, {}),
     enabled: Boolean(resolvedAccountId) && !allMode,
     retry: false,
   })
-
-  const goal = useMemo<GoalPace | null>(() => {
-    const target = goalQuery.data
-    if (!target || !monthQuery.data) return null
-    const month = computeSummary((monthQuery.data.campaigns ?? []) as CampaignItem[]).totals
-    return {
-      spendTarget: target.spendTarget,
-      cplTarget: target.cplTarget,
-      monthSpend: month.spend,
-      monthLeads: month.leads,
-    }
-  }, [goalQuery.data, monthQuery.data])
 
   // estado do servidor: adiadas, responsáveis, histórico, regras e alertas (precisa da migração do banco)
   const queryClient = useQueryClient()
@@ -613,7 +582,6 @@ export default function ActionsPage() {
         totals,
         previousTotals,
         ads: (data.ads ?? []) as CampaignItem[],
-        goal: !allMode ? goal : null,
         periodDays: days,
         accountId: id,
       })
@@ -630,7 +598,7 @@ export default function ActionsPage() {
     })
     return result
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [targetIds.join(','), insightStamp, previousStamp, goal, days, allMode, accounts])
+  }, [targetIds.join(','), insightStamp, previousStamp, days, allMode, accounts])
 
   const bundle = !allMode ? bundles[0] : undefined
   const data = !allMode ? (insightQueries[0]?.data as InsightsData | undefined) : undefined
@@ -831,7 +799,6 @@ export default function ActionsPage() {
     const before = avg(cplSeries.slice(-14, -7).length ? cplSeries.slice(-14, -7) : cplSeries.slice(0, -7))
     return before > 0 ? ((recent - before) / before) * 100 : null
   }, [cplSeries])
-  const forecast = useMemo(() => budgetForecast(goal), [goal])
 
   const selected = selectedId ? enriched.find((item) => item.id === selectedId) ?? null : null
 
@@ -1044,41 +1011,6 @@ export default function ActionsPage() {
                   </div>
                 </div>
 
-                <div className="forecast surface-card">
-                  <p className="section-label">Verba do mês</p>
-                  {forecast ? (
-                    <>
-                      <h3 className="forecast-title">
-                        {forecast.state === 'over'
-                          ? 'Verba do mês estourada'
-                          : forecast.exhaustDay
-                            ? `A verba acaba dia ${forecast.exhaustDay}, não dia ${forecast.daysInMonth}`
-                            : 'A verba dura até o fim do mês'}
-                      </h3>
-                      <div className="forecast-meter" aria-hidden="true">
-                        <i
-                          className={`forecast-fill forecast-${forecast.state}`}
-                          style={{ width: `${Math.min(100, (forecast.spent / forecast.target) * 100)}%` }}
-                        />
-                        <u style={{ left: `${Math.min(100, (forecast.expected / forecast.target) * 100)}%` }} />
-                      </div>
-                      <p className="small-note">
-                        {formatCurrency(forecast.spent)} de {formatCurrency(forecast.target)} · esperado até hoje:{' '}
-                        {formatCurrency(forecast.expected)} (marca vermelha)
-                      </p>
-                      <p className="small-note">
-                        Projeção no ritmo atual: <b>{formatCurrency(forecast.projected)}</b> no fim do mês.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <h3 className="forecast-title">Sem meta de investimento</h3>
-                      <p className="small-note">
-                        Defina a meta do mês no Dashboard (cartão "Meta do mês") para ver quando a verba acaba.
-                      </p>
-                    </>
-                  )}
-                </div>
               </section>
             </Reveal>
           )}
