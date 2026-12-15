@@ -296,7 +296,8 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--o); }
 }
 :root[data-theme='dark'] .lv-seg button[aria-pressed='true'],
 :root[data-theme='dark'] .seg-btn-active,
-:root[data-theme='dark'] .mapa-ordem .mapa-ordem-ativa { background: #636366; }
+:root[data-theme='dark'] .seg-btn-active:hover,
+:root[data-theme='dark'] .mapa-ordem .mapa-ordem-ativa { background: #636366; color: #fff; }
 
 /* Botões: cinza discreto; o principal em laranja. Todos com alvo de clique confortável. */
 .lv-btn, .chip-btn, .filtro-btn, .mascot-btn, .drawer-close, .lv-close, .lv-ic, .fx-close,

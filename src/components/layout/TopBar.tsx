@@ -1,24 +1,19 @@
 import { useLocation } from 'react-router-dom'
 import { TopActions } from '@/components/layout/TopActions.tsx'
 import { useUiStore } from '@/store/uiStore.ts'
+import { GRUPOS_ABAS } from '@/lib/abas.ts'
 
 const TITLES: Record<string, string> = {
   '/': 'Início',
   '/acoes': 'Central de Ações',
   '/compare': 'Comparar períodos',
-  '/leads': 'Contatos',
-  '/recuperacao': 'Contatos',
-  '/registros': 'Contatos',
   '/purchases': 'Compras',
-  '/live': 'Live do Essentials',
-  '/videos': 'Vídeos',
-  '/financas': 'Finanças',
   '/acessos': 'Acessos',
   '/usuarios': 'Usuários',
   '/seguranca': 'Segurança',
-  '/monitoramento': 'Monitoramento',
-  '/clube': 'Clube',
   '/perfil': 'Meu perfil',
+  // Páginas com abas: o topo mostra o nome da página (Contatos, Conteúdos, Gestão).
+  ...Object.fromEntries(GRUPOS_ABAS.flatMap((grupo) => grupo.abas.map((aba) => [aba.to, grupo.titulo]))),
 }
 
 /** Telas com subpáginas: o título vem do começo do endereço (ex.: /config/usuarios, /loja/pedidos). */

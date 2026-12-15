@@ -1,16 +1,17 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuthStore } from '@/store/authStore.ts'
 import { canAccessPath } from '@/lib/roles.ts'
-import { CONTATOS_ABAS } from '@/lib/contatos.ts'
+import type { GrupoAbas } from '@/lib/abas.ts'
 
-export default function ContatosLayout() {
+/** Página com abas no topo (Contatos, Conteúdos, Gestão): mostra só as abas que a pessoa pode abrir. */
+export default function AbasLayout({ grupo }: { grupo: GrupoAbas }) {
   const user = useAuthStore((state) => state.user)
-  const abas = CONTATOS_ABAS.filter((aba) => canAccessPath(user, aba.to))
+  const abas = grupo.abas.filter((aba) => canAccessPath(user, aba.to))
 
   return (
     <>
       {abas.length > 1 && (
-        <nav className="seg contatos-abas" role="tablist" aria-label="Contatos">
+        <nav className="seg pagina-abas" role="tablist" aria-label={grupo.titulo}>
           {abas.map((aba) => (
             <NavLink
               key={aba.to}

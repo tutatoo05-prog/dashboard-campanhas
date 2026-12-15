@@ -36,7 +36,7 @@ function textoDoResultado(r: ResultadoSync[string] | undefined): string {
 function Configuracao({ dados }: { dados: Clube }) {
   const faltam = dados.config.filter((b) => !b.pronto)
   return (
-    <section className="surface-card p-4" data-tour="O que falta" data-tour-text="Cada bloco liga uma parte do clube. Os nomes em destaque são variáveis que faltam no .env do servidor (os valores nunca aparecem aqui).">
+    <section className="surface-card p-4" data-tour="O que falta" data-tour-text="Cada bloco liga uma parte da comunidade. Os nomes em destaque são variáveis que faltam no .env do servidor (os valores nunca aparecem aqui).">
       <p className="section-label">Configuração</p>
       <h3 className="section-title mt-1 mb-3">{faltam.length === 0 ? 'Tudo configurado' : `O que falta para ligar (${faltam.length})`}</h3>
       <ul className="space-y-3">
@@ -118,7 +118,7 @@ function Membros({ membros }: { membros: ClubeMembro[] }) {
   return (
     <section className="surface-card p-4">
       <p className="section-label">Membros</p>
-      <h3 className="section-title mt-1 mb-3">Quem está no clube</h3>
+      <h3 className="section-title mt-1 mb-3">Quem está na comunidade</h3>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <input className="filter-select w-56" placeholder="Buscar por nome, e-mail ou Discord" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar membro" />
         <div className="seg" role="group" aria-label="Plataforma">
@@ -197,7 +197,7 @@ export default function ClubePage() {
     <div className="space-y-6 sm:space-y-8">
       <PageHero>
         <p className="section-label">Operação</p>
-        <Typewriter as="h2" className="section-title mt-1" text="Clube" />
+        <Typewriter as="h2" className="section-title mt-1" text="Comunidade" />
         <p className="mt-2 max-w-2xl text-sm text-zinc-500">
           Membros do YouTube e da Essentials, e quem já entrou no Discord com o cargo. A lista atualiza sozinha a cada poucas horas.
         </p>
@@ -220,7 +220,7 @@ export default function ClubePage() {
           )}
 
           {p && (
-            <section className="kpi-scroll" data-tour="Resumo do clube" data-tour-text="Quantos membros ativos há em cada plataforma e quantos já entraram no Discord.">
+            <section className="kpi-scroll" data-tour="Resumo da comunidade" data-tour-text="Quantos membros ativos há em cada plataforma e quantos já entraram no Discord.">
               <Kpi label="YouTube" value={formatNumber(p.youtube.ativos)} hint="membros ativos do canal" />
               <Kpi label="Essentials" value={formatNumber(p.essentials.ativos)} hint="alunos com acesso ativo" />
               <Kpi label="No Discord" value={formatNumber(noDiscord)} hint="já fizeram o resgate" />

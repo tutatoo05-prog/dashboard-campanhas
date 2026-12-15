@@ -8,6 +8,7 @@ import ForgotPasswordPage from '@/pages/ForgotPasswordPage.tsx'
 import ResetPasswordPage from '@/pages/ResetPasswordPage.tsx'
 import AppShell from '@/components/layout/AppShell.tsx'
 import { isAdmin } from '@/lib/roles.ts'
+import { CONTATOS, CONTEUDOS, GESTAO } from '@/lib/abas.ts'
 import { ConfirmHost } from '@/components/ui/ConfirmDialog.tsx'
 import { Tatu } from '@/components/mascot/Tatu.tsx'
 
@@ -22,7 +23,7 @@ const AcessosPage = lazy(() => import('@/pages/AcessosPage.tsx'))
 const LeadsPage = lazy(() => import('@/pages/LeadsPage.tsx'))
 const RecuperacaoPage = lazy(() => import('@/pages/RecuperacaoPage.tsx'))
 const RegistrosPage = lazy(() => import('@/pages/RegistrosPage.tsx'))
-const ContatosLayout = lazy(() => import('@/pages/ContatosLayout.tsx'))
+const AbasLayout = lazy(() => import('@/pages/AbasLayout.tsx'))
 const LivePage = lazy(() => import('@/pages/LivePage.tsx'))
 const VideosPage = lazy(() => import('@/pages/VideosPage.tsx'))
 const FinancasPage = lazy(() => import('@/pages/FinancasPage.tsx'))
@@ -196,44 +197,48 @@ function AppRoutes() {
             </RequireAdmin>
           }
         />
-        <Route
-          path="monitoramento"
-          element={
-            <RequireAdmin>
-              <MonitorPage />
-            </RequireAdmin>
-          }
-        />
-        <Route element={<ContatosLayout />}>
+        <Route element={<AbasLayout grupo={CONTATOS} />}>
           <Route path="leads" element={<LeadsPage />} />
           <Route path="recuperacao" element={<RecuperacaoPage />} />
           <Route path="registros" element={<RegistrosPage />} />
         </Route>
-        <Route path="live" element={<LivePage />} />
-        <Route
-          path="videos"
-          element={
-            <RequireAdmin>
-              <VideosPage />
-            </RequireAdmin>
-          }
-        />
-        <Route
-          path="financas"
-          element={
-            <RequireAdmin>
-              <FinancasPage />
-            </RequireAdmin>
-          }
-        />
-        <Route
-          path="clube"
-          element={
-            <RequireAdmin>
-              <ClubePage />
-            </RequireAdmin>
-          }
-        />
+        <Route element={<AbasLayout grupo={CONTEUDOS} />}>
+          <Route
+            path="videos"
+            element={
+              <RequireAdmin>
+                <VideosPage />
+              </RequireAdmin>
+            }
+          />
+          <Route path="live" element={<LivePage />} />
+          <Route
+            path="clube"
+            element={
+              <RequireAdmin>
+                <ClubePage />
+              </RequireAdmin>
+            }
+          />
+        </Route>
+        <Route element={<AbasLayout grupo={GESTAO} />}>
+          <Route
+            path="financas"
+            element={
+              <RequireAdmin>
+                <FinancasPage />
+              </RequireAdmin>
+            }
+          />
+          <Route
+            path="monitoramento"
+            element={
+              <RequireAdmin>
+                <MonitorPage />
+              </RequireAdmin>
+            }
+          />
+        </Route>
         <Route
           path="loja/:view?"
           element={

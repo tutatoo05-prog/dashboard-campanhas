@@ -83,5 +83,5 @@
   .app-shell.sidebar-collapsed .fx-sub { padding-left: 0; }
 }
 
-/* Abas da página Contatos (Leads · Recuperação · Registros): só a largura dos botões */
-.contatos-abas { display: inline-flex; width: fit-content; max-width: 100%; }
+/* Abas das páginas Contatos, Conteúdos e Gestão: só a largura dos botões */
+.pagina-abas { display: inline-flex; width: fit-content; max-width: 100%; }

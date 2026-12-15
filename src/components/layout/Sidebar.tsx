@@ -9,7 +9,7 @@ import { Tatu } from '@/components/mascot/Tatu.tsx'
 import { UserMenu } from '@/components/layout/UserMenu.tsx'
 import { logout } from '@/services/authService.ts'
 import { Avatar } from '@/components/layout/Avatar.tsx'
-import { CONTATOS_PATHS } from '@/lib/contatos.ts'
+import { CONTATOS, CONTEUDOS, GESTAO, type GrupoAbas } from '@/lib/abas.ts'
 import { AppIcon } from '@/components/layout/AppIcon.tsx'
 
 interface NavItem {
@@ -23,6 +23,11 @@ interface NavItem {
   also?: string[]
 }
 
+/** Um item só no menu para a página com abas: abre a primeira aba e fica aceso em todas. */
+function itemDeAbas(grupo: GrupoAbas, icon: string, adminOnly = false): NavItem {
+  return { to: grupo.abas[0].to, label: grupo.titulo, icon, adminOnly, also: grupo.abas.map((aba) => aba.to) }
+}
+
 const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: '',
@@ -34,24 +39,16 @@ const NAV_SECTIONS: { title: string; items: NavItem[] }[] = [
   {
     title: 'Vendas',
     items: [
-      { to: '/leads', label: 'Contatos', icon: 'contacts', also: CONTATOS_PATHS },
+      itemDeAbas(CONTATOS, 'contacts'),
       { to: '/purchases', label: 'Compras', icon: 'cart' },
     ],
   },
   {
-    title: 'Conteúdo',
+    title: 'Operação',
     items: [
-      { to: '/videos', label: 'Vídeos', icon: 'play', adminOnly: true },
-      { to: '/live', label: 'Live', icon: 'live' },
-      { to: '/clube', label: 'Clube', icon: 'group', adminOnly: true },
+      itemDeAbas(CONTEUDOS, 'play', true),
       { to: '/loja', label: 'Loja', icon: 'bag', adminOnly: true },
-    ],
-  },
-  {
-    title: 'Gestão',
-    items: [
-      { to: '/financas', label: 'Finanças', icon: 'cash', adminOnly: true },
-      { to: '/monitoramento', label: 'Monitoramento', icon: 'pulse', adminOnly: true },
+      itemDeAbas(GESTAO, 'cash', true),
     ],
   },
 ]
