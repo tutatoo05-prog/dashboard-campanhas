@@ -16,9 +16,7 @@ import { aplicarRegras, type Regra } from '@/lib/filtros.ts'
 import { formatNumber } from '@/lib/format.ts'
 import { dataRelativa, inicioDoPeriodo, notasPorChave, whatsappDe, type Periodo } from '@/lib/leadsAnalytics.ts'
 import type { RegistroAgrupado } from '@/lib/mergeRegistros.ts'
-import { isAdmin } from '@/lib/roles.ts'
 import { fetchLeadNotas } from '@/services/leadService.ts'
-import { useAuthStore } from '@/store/authStore.ts'
 
 const POR_VEZ = 30
 
@@ -52,7 +50,6 @@ function deOndeVeio({ projetos, pessoa }: Contato): string {
 
 /** Contatos › Pessoas: todo mundo que já passou por aqui, uma linha por pessoa. */
 export default function LeadsPage() {
-  const admin = isAdmin(useAuthStore((state) => state.user))
   const { contatos, registros, carregando, erro, parcial } = useContatos()
   const notasQuery = useQuery({ queryKey: ['lead-notas'], queryFn: fetchLeadNotas, retry: false })
   const notas = useMemo(() => notasPorChave(notasQuery.data ?? []), [notasQuery.data])
@@ -238,7 +235,6 @@ export default function LeadsPage() {
           rico={aberto.rico}
           pessoa={aberto.pessoa}
           nota={notaDe(aberto)}
-          podeEditar={admin}
           carregandoHistorico={registros.isLoading}
           onClose={() => setAberto(null)}
           onTimeline={() => {

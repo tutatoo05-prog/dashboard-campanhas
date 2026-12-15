@@ -26,7 +26,6 @@ interface LeadDrawerProps {
   rico: LeadRico
   pessoa: RegistroAgrupado | null
   nota: LeadNota | undefined
-  podeEditar: boolean
   carregandoHistorico: boolean
   onClose: () => void
   onTimeline: () => void
@@ -48,7 +47,7 @@ function quando(ts: number): string {
 }
 
 /** Gaveta com tudo sobre um lead: dados, respostas, linha do tempo e a anotação interna da equipe. */
-export function LeadDrawer({ rico, pessoa, nota, podeEditar, carregandoHistorico, onClose, onTimeline }: LeadDrawerProps) {
+export function LeadDrawer({ rico, pessoa, nota, carregandoHistorico, onClose, onTimeline }: LeadDrawerProps) {
   const queryClient = useQueryClient()
   const { lead } = rico
   const chave = lead.chave ?? ''
@@ -190,36 +189,33 @@ export function LeadDrawer({ rico, pessoa, nota, podeEditar, carregandoHistorico
 
         <p className="lv-h">Anotação interna</p>
         <div className="lv-nota">
-          <select className="filter-select" value={situacao} disabled={!podeEditar} onChange={(e) => setSituacao(e.target.value as SituacaoContato)}>
+          <select className="filter-select" value={situacao} onChange={(e) => setSituacao(e.target.value as SituacaoContato)}>
             {SITUACOES_CONTATO.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.rotulo}
               </option>
             ))}
           </select>
-          <textarea value={texto} readOnly={!podeEditar} maxLength={2000} placeholder={podeEditar ? 'Ex.: pediu desconto, retornar amanhã de manhã…' : 'Sem anotação.'} onChange={(e) => setTexto(e.target.value)} />
+          <textarea value={texto} maxLength={2000} placeholder="Ex.: pediu desconto, retornar amanhã de manhã…" onChange={(e) => setTexto(e.target.value)} />
           <div className="lv-tags">
             {tags.map((t) => (
-              <button key={t} type="button" className="lv-chip" disabled={!podeEditar} title={podeEditar ? 'Remover etiqueta' : undefined} onClick={() => setTags(tags.filter((x) => x !== t))}>
-                {t}
-                {podeEditar && ' ✕'}
+              <button key={t} type="button" className="lv-chip" title="Remover etiqueta" onClick={() => setTags(tags.filter((x) => x !== t))}>
+                {t} ✕
               </button>
             ))}
           </div>
-          {podeEditar && (
-            <input
-              value={novaTag}
-              placeholder="Nova etiqueta (Enter)"
-              maxLength={30}
-              onChange={(e) => setNovaTag(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault()
-                  adicionarTag()
-                }
-              }}
-            />
-          )}
+          <input
+            value={novaTag}
+            placeholder="Nova etiqueta (Enter)"
+            maxLength={30}
+            onChange={(e) => setNovaTag(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                adicionarTag()
+              }
+            }}
+          />
           {nota?.atualizadoEm && (
             <small className="lv-sub">
               Atualizado {dataRelativa(new Date(nota.atualizadoEm).getTime())}
@@ -227,11 +223,9 @@ export function LeadDrawer({ rico, pessoa, nota, podeEditar, carregandoHistorico
             </small>
           )}
           {salvar.isError && <p className="lv-error">{(salvar.error as Error).message}</p>}
-          {podeEditar && (
-            <button type="button" className="lv-btn pri" disabled={!chave || !alterado || salvar.isPending} onClick={() => salvar.mutate()}>
-              {salvar.isPending ? 'Salvando...' : salvar.isSuccess && !alterado ? 'Salvo ✓' : 'Salvar anotação'}
-            </button>
-          )}
+          <button type="button" className="lv-btn pri" disabled={!chave || !alterado || salvar.isPending} onClick={() => salvar.mutate()}>
+            {salvar.isPending ? 'Salvando...' : salvar.isSuccess && !alterado ? 'Salvo ✓' : 'Salvar anotação'}
+          </button>
         </div>
 
         <div className="lv-drawer-actions">
