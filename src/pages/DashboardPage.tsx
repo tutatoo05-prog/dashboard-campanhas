@@ -12,6 +12,7 @@ import { formatCurrency, formatNumber, formatDecimal } from '@/lib/format.ts'
 import { defaultCustomRange, resolveExplicitRange } from '@/lib/period.ts'
 import { aggregateDailySeries } from '@/lib/dailySeries.ts'
 import { GraficoWidget } from '@/components/dashboard/GraficoWidget.tsx'
+import { Gaveta } from '@/components/ui/Gaveta.tsx'
 import { SeletorConta, SeletorPeriodo } from '@/components/dashboard/PainelControles.tsx'
 import { GastoVolta, MiniBarras, ReceitaGrafico } from '@/components/dashboard/WidgetGraficos.tsx'
 import { CampaignDetail } from '@/components/campaign/CampaignDrawer.tsx'
@@ -252,27 +253,6 @@ function PendenciaItem({ item }: { item: Pendencia }) {
     <button type="button" className="pend-item" onClick={item.onClick}>
       {inner}
     </button>
-  )
-}
-
-/** Widget que abre e fecha: fechado ocupa meia linha, aberto ocupa a linha toda. */
-function Gaveta({ id, icon, cor, title, children }: { id: string; icon: string; cor: string; title: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  return (
-    <section className={`wg-card ini-gaveta ${open ? 'wg-4' : 'wg-2'}`}>
-      <button type="button" className="ini-gaveta-btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
-        <span className="ini-lista-ico" style={{ '--ico': cor } as CSSProperties} aria-hidden>
-          <i className={`fa-solid ${icon}`} />
-        </span>
-        <span className="ini-lista-txt">
-          <b>{title}</b>
-        </span>
-        <i className={`fa-solid fa-chevron-down ini-lista-go ${open ? 'ini-girado' : ''}`} aria-hidden />
-      </button>
-      <div id={id} hidden={!open} className="ini-gaveta-corpo">
-        {children}
-      </div>
-    </section>
   )
 }
 

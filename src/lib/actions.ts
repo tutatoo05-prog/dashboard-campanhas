@@ -411,43 +411,6 @@ export function accountHealth(enriched: EnrichedCampaignItem[], actions: ActionI
   return { score, label: 'Crítico', tone: 'bad', summary: 'Boa parte da verba está em campanhas com resultado ruim.' }
 }
 
-const TIPS: { match: (actions: ActionItem[]) => boolean; text: string }[] = [
-  {
-    match: (a) => a.some((x) => x.kind === 'scale'),
-    text: 'Ao escalar, suba o orçamento de 20% em 20% a cada 48h. Saltos maiores reiniciam a fase de aprendizado e o custo por lead costuma disparar.',
-  },
-  {
-    match: (a) => a.some((x) => x.kind === 'pause'),
-    text: 'Pausar uma campanha ruim é tão importante quanto escalar uma boa. Verba parada em campanha fraca é a forma mais comum de perder dinheiro.',
-  },
-  {
-    match: (a) => a.some((x) => x.title.startsWith('Público saturado')),
-    text: 'Frequência acima de 3 quer dizer que a mesma pessoa viu seu anúncio 3 vezes ou mais. Renove o criativo antes que o custo suba.',
-  },
-  {
-    match: (a) => a.some((x) => x.kind === 'creative' || x.kind === 'fix'),
-    text: 'O criativo responde por mais de metade do resultado. Teste sempre 2–3 variações dos 3 primeiros segundos antes de mexer em público.',
-  },
-  {
-    match: (a) => a.some((x) => x.kind === 'wait'),
-    text: 'Campanha com pouco volume não deve ser julgada. Espere ao menos 100 cliques e 20 leads antes de pausar ou escalar.',
-  },
-]
-
-const GENERIC_TIPS = [
-  'Olhe o painel todo dia no mesmo horário. Decisões rápidas e pequenas valem mais que grandes revisões semanais.',
-  'Mexa em uma coisa por vez (criativo, público ou orçamento). Se mudar tudo junto, você não saberá o que funcionou.',
-  'Confira se os leads estão chegando em Leads/Registros. Um pixel quebrado faz boas campanhas parecerem ruins.',
-  'Compare sempre períodos do mesmo tamanho (7 dias contra 7 dias) para a variação fazer sentido.',
-]
-
-export function dailyTip(actions: ActionItem[]): string {
-  const match = TIPS.find((tip) => tip.match(actions))
-  if (match) return match.text
-  const day = Math.floor(Date.now() / 86_400_000)
-  return GENERIC_TIPS[day % GENERIC_TIPS.length]
-}
-
 /** Texto corrido que resume o período, em linguagem simples. */
 export function buildBriefing(
   totals: Totals,

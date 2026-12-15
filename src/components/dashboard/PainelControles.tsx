@@ -52,11 +52,19 @@ function Datas({ inicial, onAplicar }: { inicial: Intervalo; onAplicar: (interva
   )
 }
 
+interface SeletorPeriodoProps {
+  period: Period
+  onPeriod: (period: Period) => void
+  /** Sem `onIntervalo`, o calendário não aparece: só os quatro atalhos. */
+  intervalo?: Intervalo
+  onIntervalo?: (intervalo: Intervalo) => void
+}
+
 /** Período: quatro atalhos num seletor deslizante e o calendário para o resto. */
-export function SeletorPeriodo({ period, intervalo, onPeriod, onIntervalo }: { period: Period; intervalo: Intervalo; onPeriod: (period: Period) => void; onIntervalo: (intervalo: Intervalo) => void }) {
+export function SeletorPeriodo({ period, intervalo, onPeriod, onIntervalo }: SeletorPeriodoProps) {
   const indice = PRINCIPAIS.findIndex((item) => item.value === period)
   const outro =
-    period === 'custom'
+    period === 'custom' && intervalo
       ? `${formatDateBr(intervalo.since).slice(0, 5)} – ${formatDateBr(intervalo.until).slice(0, 5)}`
       : OUTROS.find((item) => item.value === period)?.label
 
@@ -70,51 +78,53 @@ export function SeletorPeriodo({ period, intervalo, onPeriod, onIntervalo }: { p
           </button>
         ))}
       </div>
-      <Popover
-        rotulo="Escolher outro período"
-        className={`pc-cal ${outro ? 'pc-cal-on' : ''}`}
-        botao={
-          <>
-            <i className="fa-regular fa-calendar" aria-hidden />
-            {outro && <span>{outro}</span>}
-          </>
-        }
-      >
-        {(fechar) => (
-          <>
-            {OUTROS.map((item) => (
-              <PopoverItem
-                key={item.value}
-                ativo={item.value === period}
-                onClick={() => {
-                  onPeriod(item.value)
+      {intervalo && onIntervalo && (
+        <Popover
+          rotulo="Escolher outro período"
+          className={`pc-cal ${outro ? 'pc-cal-on' : ''}`}
+          botao={
+            <>
+              <i className="fa-regular fa-calendar" aria-hidden />
+              {outro && <span>{outro}</span>}
+            </>
+          }
+        >
+          {(fechar) => (
+            <>
+              {OUTROS.map((item) => (
+                <PopoverItem
+                  key={item.value}
+                  ativo={item.value === period}
+                  onClick={() => {
+                    onPeriod(item.value)
+                    fechar()
+                  }}
+                >
+                  {item.label}
+                </PopoverItem>
+              ))}
+              <Datas
+                inicial={intervalo}
+                onAplicar={(novo) => {
+                  onIntervalo(novo)
+                  onPeriod('custom')
                   fechar()
                 }}
-              >
-                {item.label}
-              </PopoverItem>
-            ))}
-            <Datas
-              inicial={intervalo}
-              onAplicar={(novo) => {
-                onIntervalo(novo)
-                onPeriod('custom')
-                fechar()
-              }}
-            />
-          </>
-        )}
-      </Popover>
+              />
+            </>
+          )}
+        </Popover>
+      )}
     </div>
   )
 }
 
 /** Conta e plataforma numa pílula só; o menu também leva para Comparar períodos. */
-export function SeletorConta({ contas, contaId, onConta }: { contas: { id: string; name: string }[]; contaId: string | null; onConta: (id: string) => void }) {
+export function SeletorConta({ contas, contaId, onConta, soMeta }: { contas: { id: string; name: string }[]; contaId: string | null; onConta: (id: string) => void; /** Tela que só existe para a Meta: o menu mostra apenas as contas. */ soMeta?: boolean }) {
   const platform = usePlatformStore((state) => state.platform)
   const setPlatform = usePlatformStore((state) => state.setPlatform)
   const navigate = useNavigate()
-  const isMeta = platform === 'meta'
+  const isMeta = soMeta || platform === 'meta'
   const nome = isMeta ? (contas.find((conta) => conta.id === contaId)?.name ?? 'Meta Ads') : 'Google Ads'
 
   return (
@@ -147,32 +157,36 @@ export function SeletorConta({ contas, contaId, onConta }: { contas: { id: strin
               ))}
             </div>
           )}
-          <div className="pop-grupo">
-            <PopoverItem
-              ativo={isMeta}
-              onClick={() => {
-                setPlatform('meta')
-                fechar()
-              }}
-            >
-              <i className="fa-brands fa-meta" aria-hidden /> Meta Ads
-            </PopoverItem>
-            <PopoverItem
-              ativo={!isMeta}
-              nota="em breve"
-              onClick={() => {
-                setPlatform('google')
-                fechar()
-              }}
-            >
-              <i className="fa-brands fa-google" aria-hidden /> Google Ads
-            </PopoverItem>
-          </div>
-          <div className="pop-grupo">
-            <PopoverItem onClick={() => navigate('/compare')}>
-              <i className="fa-solid fa-scale-balanced" aria-hidden /> Comparar períodos
-            </PopoverItem>
-          </div>
+          {!soMeta && (
+            <>
+              <div className="pop-grupo">
+                <PopoverItem
+                  ativo={isMeta}
+                  onClick={() => {
+                    setPlatform('meta')
+                    fechar()
+                  }}
+                >
+                  <i className="fa-brands fa-meta" aria-hidden /> Meta Ads
+                </PopoverItem>
+                <PopoverItem
+                  ativo={!isMeta}
+                  nota="em breve"
+                  onClick={() => {
+                    setPlatform('google')
+                    fechar()
+                  }}
+                >
+                  <i className="fa-brands fa-google" aria-hidden /> Google Ads
+                </PopoverItem>
+              </div>
+              <div className="pop-grupo">
+                <PopoverItem onClick={() => navigate('/compare')}>
+                  <i className="fa-solid fa-scale-balanced" aria-hidden /> Comparar períodos
+                </PopoverItem>
+              </div>
+            </>
+          )}
         </>
       )}
     </Popover>

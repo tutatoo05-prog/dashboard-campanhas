@@ -7,11 +7,7 @@ export function ResultsSection({ results }: { results: ActionResult[] }) {
 
   return (
     <section className="space-y-3" aria-label="Resultado das ações feitas">
-      <div>
-        <p className="section-label">Resolvidas</p>
-        <h3 className="section-title mt-1">O que mudou depois de você agir</h3>
-        <p className="small-note mt-1">Compara o custo por lead de hoje (últimos 7 dias) com o de quando você marcou como feito.</p>
-      </div>
+      <p className="small-note">O custo por lead dos últimos 7 dias contra o de quando você marcou como feito.</p>
 
       {results.map((result) => (
         <article key={result.key} className={`result-card result-${result.tone}`}>

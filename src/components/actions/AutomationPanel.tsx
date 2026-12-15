@@ -61,13 +61,9 @@ export function AutomationPanel({ state, onChanged }: AutomationPanelProps) {
   const { settings, delivery } = state
 
   return (
-    <section className="surface-card automation" aria-label="Regras e avisos">
+    <section className="automation" aria-label="Regras e avisos">
       <div className="automation-head">
-        <div>
-          <p className="section-label">Automático</p>
-          <h3 className="section-title mt-1">Regras e avisos</h3>
-          <p className="small-note">As regras são avaliadas a cada 15 minutos no servidor. Quando uma dispara, vira uma ação na lista acima.</p>
-        </div>
+        <p className="small-note">Conferidas a cada 15 minutos. Quando uma dispara, vira uma ação na lista.</p>
         <button
           type="button"
           className="chip-btn"
