@@ -239,8 +239,6 @@
 @media (hover: none) { .xp-tirar { opacity: 1; } }
 
 /* Linha "Mais filtros" na lista de Registros */
-.registros-regras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 16px 14px; }
-.registros-regras-rotulo { font-size: 0.72rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
 
 /* Botão que abre o Modo avançado (lista de Registros) */
 .xp-abrir {

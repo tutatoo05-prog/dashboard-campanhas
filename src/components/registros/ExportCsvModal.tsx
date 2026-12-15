@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import type { LeadNota } from '@/types'
 import { apareceTexto, STATUS_ROTULO, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import { formatNumber } from '@/lib/format.ts'
 import { exportCsv } from '@/lib/csv.ts'
@@ -7,13 +8,13 @@ import { formatDateTime as formatDate } from '@/lib/format.ts'
 interface Coluna {
   id: string
   titulo: string
-  valor: (record: RegistroAgrupado) => string | number | null | undefined
+  valor: (record: RegistroAgrupado, nota?: LeadNota) => string | number | null | undefined
 }
 
 
 const COLUNAS: Coluna[] = [
-  { id: 'planilha', titulo: 'Planilha', valor: (r) => r.planilha },
-  { id: 'aba', titulo: 'Aba', valor: (r) => r.aba },
+  { id: 'planilha', titulo: 'Tipo', valor: (r) => r.planilha },
+  { id: 'aba', titulo: 'Projeto', valor: (r) => r.aba },
   { id: 'aparece', titulo: 'Aparece em', valor: (r) => apareceTexto(r) },
   { id: 'status', titulo: 'Situação comercial', valor: (r) => STATUS_ROTULO[r.status] },
   { id: 'nome', titulo: 'Nome', valor: (r) => r.nome },
@@ -28,6 +29,9 @@ const COLUNAS: Coluna[] = [
   { id: 'produto', titulo: 'Produto', valor: (r) => r.produto ?? '' },
   { id: 'valor', titulo: 'Valor', valor: (r) => r.valor ?? '' },
   { id: 'pagamento', titulo: 'Pagamento', valor: (r) => r.pagamento ?? '' },
+  { id: 'contato', titulo: 'Contato da equipe', valor: (_, nota) => (nota ? nota.situacao.replace('_', ' ') : '') },
+  { id: 'etiquetas', titulo: 'Etiquetas', valor: (_, nota) => nota?.tags.join(' | ') ?? '' },
+  { id: 'anotacao', titulo: 'Anotação', valor: (_, nota) => nota?.nota ?? '' },
 ]
 
 const STORAGE_KEY = 'registros-csv-colunas'
@@ -49,11 +53,13 @@ function lerSalvas(): string[] {
 interface ExportCsvModalProps {
   filename: string
   records: RegistroAgrupado[]
+  /** Anotação da equipe sobre a pessoa (contato, etiquetas e nota). */
+  notaDe?: (record: RegistroAgrupado) => LeadNota | undefined
   onClose: () => void
 }
 
 /** Janela para escolher quais colunas vão no CSV (a escolha fica lembrada neste navegador). */
-export function ExportCsvModal({ filename, records, onClose }: ExportCsvModalProps) {
+export function ExportCsvModal({ filename, records, notaDe, onClose }: ExportCsvModalProps) {
   const [marcadas, setMarcadas] = useState<string[]>(lerSalvas)
 
   useEffect(() => {
@@ -84,7 +90,7 @@ export function ExportCsvModal({ filename, records, onClose }: ExportCsvModalPro
     exportCsv(
       filename,
       escolhidas.map((c) => c.titulo),
-      records.map((record) => escolhidas.map((c) => c.valor(record))),
+      records.map((record) => escolhidas.map((c) => c.valor(record, notaDe?.(record)))),
     )
     onClose()
   }

@@ -83,5 +83,3 @@
   .app-shell.sidebar-collapsed .fx-sub { padding-left: 0; }
 }
 
-/* Abas das páginas Contatos, Conteúdos e Gestão: só a largura dos botões */
-.pagina-abas { display: inline-flex; width: fit-content; max-width: 100%; }

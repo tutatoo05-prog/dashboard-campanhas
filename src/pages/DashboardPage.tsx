@@ -12,6 +12,8 @@ import { formatCurrency, formatNumber, formatDecimal } from '@/lib/format.ts'
 import { defaultCustomRange, resolveExplicitRange } from '@/lib/period.ts'
 import { aggregateDailySeries } from '@/lib/dailySeries.ts'
 import { GraficoWidget } from '@/components/dashboard/GraficoWidget.tsx'
+import { AppIcon } from '@/components/layout/AppIcon.tsx'
+import { Delta } from '@/components/ui/Delta.tsx'
 import { Gaveta } from '@/components/ui/Gaveta.tsx'
 import { SeletorConta, SeletorPeriodo } from '@/components/dashboard/PainelControles.tsx'
 import { GastoVolta, MiniBarras, ReceitaGrafico } from '@/components/dashboard/WidgetGraficos.tsx'
@@ -163,18 +165,6 @@ function SortHeader({
 
 const TOP_ROWS = 5
 
-function DeltaLine({ value, higherIsBetter = true }: { value: number | null; higherIsBetter?: boolean | null }) {
-  if (value == null) return null
-  const flat = Math.abs(value) < 0.5
-  const good = higherIsBetter === null || flat ? null : higherIsBetter ? value > 0 : value < 0
-  return (
-    <span title="Comparado ao período anterior" className={`ini-delta ${good === true ? 'ini-delta-good' : good === false ? 'ini-delta-bad' : ''}`}>
-      <i className={`fa-solid ${flat ? 'fa-minus' : value > 0 ? 'fa-arrow-up' : 'fa-arrow-down'}`} aria-hidden />
-      {flat ? 'igual' : `${formatDecimal(Math.abs(value), Math.abs(value) >= 10 ? 0 : 1)}%`}
-    </span>
-  )
-}
-
 interface TileProps {
   label: string
   icon: string
@@ -196,15 +186,13 @@ function ResumoTile({ label, icon, cor, value, sub, delta, higherIsBetter, grafi
   const body = (
     <>
       <span className="ini-tile-head">
-        <span className="ini-tile-ico" style={{ '--ico': cor } as CSSProperties} aria-hidden>
-          <i className={`fa-solid ${icon}`} />
-        </span>
+        <AppIcon name={icon} cor={cor} size="sm" />
         <span className="ini-tile-label">{label}</span>
         {to && <i className="fa-solid fa-chevron-right ini-tile-go" aria-hidden />}
       </span>
       {loading ? <span className="skeleton ini-tile-skel" /> : <span className="ini-tile-value">{value}</span>}
       <span className="ini-tile-foot">
-        {!loading && <DeltaLine value={delta} higherIsBetter={higherIsBetter} />}
+        {!loading && <Delta value={delta} higherIsBetter={higherIsBetter} />}
         {sub && <span className="ini-tile-sub">{sub}</span>}
       </span>
       {!loading && grafico}
@@ -235,9 +223,7 @@ interface Pendencia {
 function PendenciaItem({ item }: { item: Pendencia }) {
   const inner = (
     <>
-      <span className="ini-tile-ico pend-ico" style={{ '--ico': item.cor } as CSSProperties} aria-hidden>
-        <i className={`fa-solid ${item.icon}`} />
-      </span>
+      <AppIcon name={item.icon} cor={item.cor} size="lg" />
       <span className="pend-txt">
         <b>{formatNumber(item.quantidade)}</b>
         <span>{item.label}</span>
@@ -409,7 +395,7 @@ export default function DashboardPage() {
     if (metaReady && problemas.length) {
       lista.push({
         id: 'campanhas',
-        icon: 'fa-bullhorn',
+        icon: 'megafone',
         cor: '#d62828',
         quantidade: problemas.length,
         label: problemas.length === 1 ? 'Campanha com problema' : 'Campanhas com problema',
@@ -420,7 +406,7 @@ export default function DashboardPage() {
     if (motivos?.pix_boleto.abertos) {
       lista.push({
         id: 'pix',
-        icon: 'fa-qrcode',
+        icon: 'pix',
         cor: '#2a9d8f',
         quantidade: motivos.pix_boleto.abertos,
         label: 'Pix ou boleto sem pagar',
@@ -430,7 +416,7 @@ export default function DashboardPage() {
     if (motivos?.abandono.abertos) {
       lista.push({
         id: 'carrinho',
-        icon: 'fa-cart-arrow-down',
+        icon: 'cartback',
         cor: '#ff9500',
         quantidade: motivos.abandono.abertos,
         label: motivos.abandono.abertos === 1 ? 'Carrinho abandonado' : 'Carrinhos abandonados',
@@ -441,7 +427,7 @@ export default function DashboardPage() {
     if (outros) {
       lista.push({
         id: 'cancelamentos',
-        icon: 'fa-rotate-left',
+        icon: 'cancelado',
         cor: '#6c5ce7',
         quantidade: outros,
         label: outros === 1 ? 'Cancelamento ou reembolso' : 'Cancelamentos e reembolsos',
@@ -490,7 +476,7 @@ export default function DashboardPage() {
       >
         <ResumoTile
           label="Receita"
-          icon="fa-sack-dollar"
+          icon="saco"
           cor="#2ea44f"
           value={vendas ? formatCurrency(vendas.atual.receita) : '—'}
           sub={vendas ? `${formatNumber(vendas.atual.quantidade)} ${vendas.atual.quantidade === 1 ? 'venda' : 'vendas'}` : undefined}
@@ -503,7 +489,7 @@ export default function DashboardPage() {
         />
         <ResumoTile
           label="Leads"
-          icon="fa-user-plus"
+          icon="person"
           cor="#2a7fff"
           value={metaReady ? formatNumber(summary.totals.leads) : '—'}
           delta={metaReady ? variacao(summary.totals.leads, previousTotals?.leads ?? null) : null}
@@ -514,7 +500,7 @@ export default function DashboardPage() {
         />
         <ResumoTile
           label="Investimento"
-          icon="fa-coins"
+          icon="moedas"
           cor="#ff9500"
           value={metaReady ? formatCurrency(summary.totals.spend) : '—'}
           delta={metaReady ? variacao(summary.totals.spend, previousTotals?.spend ?? null) : null}
@@ -525,7 +511,7 @@ export default function DashboardPage() {
         />
         <ResumoTile
           label="Custo por lead"
-          icon="fa-tag"
+          icon="etiqueta"
           cor="#ff375f"
           value={metaReady && summary.totals.leads > 0 ? formatCurrency(summary.totals.cpl) : '—'}
           delta={metaReady && summary.totals.leads > 0 && previousTotals?.leads ? variacao(summary.totals.cpl, previousTotals.cpl) : null}
@@ -536,7 +522,7 @@ export default function DashboardPage() {
         />
         <ResumoTile
           label="Retorno"
-          icon="fa-arrow-trend-up"
+          icon="retorno"
           cor="#9b5de5"
           value={roas != null ? `${formatDecimal(roas)}x` : '—'}
           delta={roas != null ? variacao(roas, roasAntes) : null}
@@ -767,7 +753,7 @@ export default function DashboardPage() {
           {/* 5. Leituras mais longas: fechadas até a pessoa pedir. */}
           <Gaveta
             id="ini-reco"
-            icon="fa-wand-magic-sparkles"
+            icon="bola"
             cor="#9b5de5"
             title="Recomendações"
           >
@@ -787,7 +773,7 @@ export default function DashboardPage() {
 
           <Gaveta
             id="ini-vendas"
-            icon="fa-receipt"
+            icon="recibo"
             cor="#2ea44f"
             title="Vendas por campanha"
           >

@@ -1,3 +1,5 @@
+import { ICONES_PAINEL } from './iconesPainel.ts'
+
 /* Adesivos de tatuagem (viewBox 100×100), portados do mockup flash sheet. */
 function starPath(cx: number, cy: number, n: number, R: number, r: number, rot = -90): string {
   let d = '';
@@ -20,6 +22,7 @@ function gearPath(cx: number, cy: number, n: number, R: number, r: number): stri
 }
 
 export const ICONS: Record<string, string> = {
+  ...ICONES_PAINEL,
   rose: `<path class="t" d="M48 66 C28 62 14 72 10 90 C30 92 44 84 48 66Z"/><path class="t" d="M52 66 C72 62 86 72 90 90 C70 92 56 84 52 66Z"/><path class="n" d="M50 64 V96"/>
     <circle class="r" cx="50" cy="38" r="30"/><path class="n" d="M50 38 m-5 0 a5 5 0 1 1 5 5 a10 10 0 1 1 -10 -10 a15 15 0 1 1 15 15 a20 20 0 1 1 -20 -20"/><path class="hl" d="M30 26 C34 18 40 14 47 13"/>`,
   dagger: `<path class="w" d="M50 4 L59 54 L50 61 L41 54Z"/><path class="n" d="M50 12 V54"/><path class="y" d="M26 60 Q50 50 74 60 Q50 70 26 60Z"/><path class="k" d="M45 64 H55 L54 82 H46Z"/><circle class="y" cx="50" cy="89" r="7"/><circle class="r" cx="50" cy="89" r="2.5" style="stroke:none"/>`,

@@ -69,8 +69,8 @@ export const metaLinks = {
 }
 
 export const painelLinks = {
-  leads: (): ActionLink => ({ label: 'Abrir Leads no painel', href: '/leads' }),
-  registros: (): ActionLink => ({ label: 'Abrir Registros no painel', href: '/registros' }),
+  leads: (): ActionLink => ({ label: 'Abrir Pessoas no painel', href: '/leads' }),
+  registros: (): ActionLink => ({ label: 'Abrir Números no painel', href: '/registros' }),
   dashboard: (): ActionLink => ({ label: 'Abrir o Início', href: '/' }),
   comparar: (): ActionLink => ({ label: 'Comparar períodos', href: '/compare' }),
 }

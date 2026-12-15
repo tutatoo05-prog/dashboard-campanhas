@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { saveLeadNota } from '@/services/leadService.ts'
 import { formatCurrency } from '@/lib/format.ts'
@@ -94,7 +95,8 @@ export function RecuperacaoDrawer({ caso, nota, onClose }: Props) {
     if (caso.chave && situacao === 'novo') salvar.mutate({ situacao: 'chamado' })
   }
 
-  return (
+  // No body: dentro da página animada, o "fixed" ficaria preso ao conteúdo e não à tela.
+  return createPortal(
     <>
       <div className="lv-backdrop" onMouseDown={onClose} />
       <aside className="lv-drawer" role="dialog" aria-label={`Recuperação de ${caso.nome || 'pessoa'}`}>
@@ -279,6 +281,7 @@ export function RecuperacaoDrawer({ caso, nota, onClose }: Props) {
           )}
         </div>
       </aside>
-    </>
+    </>,
+    document.body,
   )
 }

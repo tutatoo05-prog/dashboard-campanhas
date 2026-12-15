@@ -98,13 +98,6 @@
 a.ini-tile:hover { transform: translateY(-2px); box-shadow: var(--elev-2); }
 a.ini-tile:active { transform: scale(0.985); }
 .ini-tile-head { display: flex; align-items: center; gap: 8px; }
-.ini-tile-ico, .ini-lista-ico {
-  display: inline-grid; place-items: center; flex: none;
-  width: 28px; height: 28px; border-radius: 8px;
-  color: #fff; font-size: 0.8rem;
-  background: linear-gradient(160deg, color-mix(in srgb, var(--ico) 80%, #fff), var(--ico) 60%, color-mix(in srgb, var(--ico) 85%, #000));
-  box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.45), 0 1px 2px rgba(0, 0, 0, 0.14);
-}
 .ini-tile-label { font-size: 0.86rem; font-weight: 600; color: var(--muted); }
 .ini-tile-go { margin-left: auto; font-size: 0.7rem; color: var(--muted); opacity: 0.6; transition: transform 0.2s var(--ease), opacity 0.2s; }
 a.ini-tile:hover .ini-tile-go { transform: translateX(2px); opacity: 1; }
@@ -153,8 +146,7 @@ a.ini-tile:hover .ini-tile-go { transform: translateX(2px); opacity: 1; }
 }
 .pend-item:hover { background: var(--fill); }
 .pend-item:hover .ini-tile-go { transform: translateX(2px); opacity: 1; }
-.pend-item + .pend-item::before { content: ''; position: absolute; top: 0; left: 56px; right: 8px; height: 1px; background: var(--line); }
-.pend-ico { width: 36px; height: 36px; border-radius: 10px; font-size: 0.95rem; }
+.pend-item + .pend-item::before { content: ''; position: absolute; top: 0; left: 64px; right: 8px; height: 1px; background: var(--line); }
 .pend-txt { display: flex; flex: 1; min-width: 0; align-items: center; flex-direction: row-reverse; justify-content: space-between; gap: 10px; }
 .pend-txt b { font-family: var(--font-display); font-size: 1.15rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .pend-txt span { font-size: 0.88rem; line-height: 1.25; }

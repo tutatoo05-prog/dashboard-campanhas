@@ -205,7 +205,7 @@ export function enriquecerLeads(leads: Lead[], purchases: Purchase[], pessoas: R
 
     let situacao: SituacaoLead
     if (comprou) situacao = 'aluno'
-    else if (checkout || score >= 60) situacao = 'quente'
+    else if (checkout) situacao = 'quente'
     else if (idadeHoras < 24) situacao = 'novo'
     else if (idadeHoras > 24 * 7) situacao = 'frio'
     else situacao = 'lead'
@@ -242,13 +242,13 @@ export function inicioDoPeriodo(periodo: Periodo, agora = Date.now()): number {
   return hoje.getTime() - (dias - 1) * DIA
 }
 
-export function noPeriodo(ricos: LeadRico[], periodo: Periodo, agora = Date.now()): LeadRico[] {
+export function noPeriodo<T extends { ts: number }>(ricos: T[], periodo: Periodo, agora = Date.now()): T[] {
   const inicio = inicioDoPeriodo(periodo, agora)
   return inicio ? ricos.filter((l) => l.ts >= inicio) : ricos
 }
 
 /** Mesma duração do período, imediatamente antes dele (null em "Tudo"). */
-export function periodoAnterior(ricos: LeadRico[], periodo: Periodo, agora = Date.now()): LeadRico[] | null {
+export function periodoAnterior<T extends { ts: number }>(ricos: T[], periodo: Periodo, agora = Date.now()): T[] | null {
   const dias = PERIODOS.find((p) => p.id === periodo)?.dias
   if (!dias) return null
   const inicio = inicioDoPeriodo(periodo, agora)
@@ -257,37 +257,6 @@ export function periodoAnterior(ricos: LeadRico[], periodo: Periodo, agora = Dat
 }
 
 // ───── Números dos painéis ─────
-
-export function mediana(valores: number[]): number | null {
-  if (!valores.length) return null
-  const ordenado = [...valores].sort((a, b) => a - b)
-  const meio = Math.floor(ordenado.length / 2)
-  return ordenado.length % 2 ? ordenado[meio] : (ordenado[meio - 1] + ordenado[meio]) / 2
-}
-
-export interface Resumo {
-  total: number
-  comprou: number
-  valor: number
-  taxa: number
-  quentes: number
-  medianaDias: number | null
-  mesmoDia: number
-}
-
-export function resumir(ricos: LeadRico[]): Resumo {
-  const compradores = ricos.filter((l) => l.comprou)
-  const dias = compradores.map((l) => l.diasAteCompra).filter((d): d is number => d !== null)
-  return {
-    total: ricos.length,
-    comprou: compradores.length,
-    valor: compradores.reduce((soma, l) => soma + l.valor, 0),
-    taxa: ricos.length ? (compradores.length / ricos.length) * 100 : 0,
-    quentes: ricos.filter((l) => l.situacao === 'quente').length,
-    medianaDias: mediana(dias),
-    mesmoDia: dias.length ? Math.round((dias.filter((d) => d < 1).length / dias.length) * 100) : 0,
-  }
-}
 
 /** Variação percentual (null sem base de comparação). */
 export function variacao(atual: number, anterior: number | undefined): number | null {
@@ -299,18 +268,15 @@ export interface DiaSerie {
   inicio: number
   total: number
   comprou: number
-  fimDeSemana: boolean
 }
 
 /** Cadastros por dia dos últimos `dias` dias (até hoje). */
-export function serieDiaria(ricos: LeadRico[], dias: number, agora = Date.now()): DiaSerie[] {
+export function serieDiaria(ricos: { ts: number; comprou: boolean }[], dias: number, agora = Date.now()): DiaSerie[] {
   const hoje = new Date(agora)
   hoje.setHours(0, 0, 0, 0)
   const primeiro = hoje.getTime() - (dias - 1) * DIA
   const serie: DiaSerie[] = Array.from({ length: dias }, (_, i) => {
-    const inicio = primeiro + i * DIA
-    const dow = new Date(inicio).getDay()
-    return { inicio, total: 0, comprou: 0, fimDeSemana: dow === 0 || dow === 6 }
+    return { inicio: primeiro + i * DIA, total: 0, comprou: 0 }
   })
   for (const l of ricos) {
     const i = Math.floor((l.ts - primeiro) / DIA)
@@ -319,76 +285,6 @@ export function serieDiaria(ricos: LeadRico[], dias: number, agora = Date.now())
     if (l.comprou) serie[i].comprou += 1
   }
   return serie
-}
-
-export interface PassoFunil {
-  rotulo: string
-  total: number
-  /** % em relação ao primeiro passo. */
-  pct: number
-}
-
-/** Cadastro → chegou ao pagamento (Pix, boleto, carrinho) → comprou. */
-export function funil(ricos: LeadRico[]): { passos: PassoFunil[]; maiorPerda: string } {
-  const total = ricos.length
-  const checkout = ricos.filter((l) => l.checkout).length
-  const comprou = ricos.filter((l) => l.comprou).length
-  const pct = (n: number) => (total ? (n / total) * 100 : 0)
-  const passos = [
-    { rotulo: 'Cadastrou', total, pct: total ? 100 : 0 },
-    { rotulo: 'Chegou ao pagamento', total: checkout, pct: pct(checkout) },
-    { rotulo: 'Comprou', total: comprou, pct: pct(comprou) },
-  ]
-  const perdaCheckout = total ? 1 - checkout / total : 0
-  const perdaCompra = checkout ? 1 - comprou / checkout : 0
-  const maiorPerda = !total
-    ? ''
-    : perdaCheckout >= perdaCompra
-      ? `maior perda: cadastro → pagamento (−${Math.round(perdaCheckout * 100)}%)`
-      : `maior perda: pagamento → compra (−${Math.round(perdaCompra * 100)}%)`
-  return { passos, maiorPerda }
-}
-
-export interface LinhaRanking {
-  chave: string
-  rotulo: string
-  detalhe: string
-  total: number
-  comprou: number
-  taxa: number
-}
-
-function ranking(ricos: LeadRico[], chaveDe: (l: LeadRico) => string, rotuloDe: (l: LeadRico) => string, detalheDe: (l: LeadRico) => string): LinhaRanking[] {
-  const mapa = new Map<string, LinhaRanking>()
-  for (const l of ricos) {
-    const chave = chaveDe(l)
-    if (!chave) continue
-    const linha = mapa.get(chave) ?? { chave, rotulo: rotuloDe(l), detalhe: detalheDe(l), total: 0, comprou: 0, taxa: 0 }
-    linha.total += 1
-    if (l.comprou) linha.comprou += 1
-    mapa.set(chave, linha)
-  }
-  for (const linha of mapa.values()) linha.taxa = linha.total ? (linha.comprou / linha.total) * 100 : 0
-  return [...mapa.values()].sort((a, b) => b.taxa - a.taxa || b.comprou - a.comprou || b.total - a.total)
-}
-
-export function rankingOrigens(ricos: LeadRico[]): LinhaRanking[] {
-  return ranking(
-    ricos,
-    (l) => l.lead.origem || 'sem_origem',
-    (l) => l.projeto,
-    () => '',
-  ).sort((a, b) => b.total - a.total)
-}
-
-/** Criativos com pelo menos `minimo` leads (poucos leads viram taxa enganosa). */
-export function rankingCriativos(ricos: LeadRico[], minimo = 3): LinhaRanking[] {
-  return ranking(
-    ricos,
-    (l) => (l.lead.criativo ?? '').trim(),
-    (l) => (l.lead.criativo ?? '').trim(),
-    (l) => (l.lead.campanha ?? '').trim(),
-  ).filter((linha) => linha.total >= minimo)
 }
 
 export const FAIXAS_HORA = ['0h', '3h', '6h', '9h', '12h', '15h', '18h', '21h']

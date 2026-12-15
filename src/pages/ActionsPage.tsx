@@ -116,7 +116,7 @@ function alertToAction(alert: RuleAlert, enriched: EnrichedCampaignItem[], ctx: 
     id: `rule:${alert.id}`,
     priority: alert.ruleType === 'budget_used' ? 'today' : 'urgent',
     kind: 'alert',
-    icon: 'fa-bell',
+    icon: 'sino',
     title: alert.title,
     why: alert.detail,
     steps: ruleAlertSteps(alert.ruleType, campaign, ctx),
@@ -729,12 +729,12 @@ export default function ActionsPage() {
 
             {/* 3. O que não é do dia a dia fica guardado. */}
               {!allMode && results.length > 0 && (
-                <Gaveta id="ca-resultados" icon="fa-flag-checkered" cor="#30b457" title="O que mudou depois de agir">
+                <Gaveta id="ca-resultados" icon="bandeira" cor="#30b457" title="O que mudou depois de agir">
                   <ResultsSection results={results} />
                 </Gaveta>
               )}
               {!allMode && ativas.length > 0 && (
-                <Gaveta id="ca-campanhas" icon="fa-bullhorn" cor="#2a7fff" title={`Campanhas ativas (${ativas.length})`}>
+                <Gaveta id="ca-campanhas" icon="megafone" cor="#2a7fff" title={`Campanhas ativas (${ativas.length})`}>
                   <ul className="wg-lista">
                     {ativas.map((item) => (
                       <li key={item.id}>
@@ -756,7 +756,7 @@ export default function ActionsPage() {
                 </Gaveta>
               )}
               {actionsState && (
-                <Gaveta id="ca-regras" icon="fa-robot" cor="#af52de" title="Regras e avisos automáticos">
+                <Gaveta id="ca-regras" icon="robo" cor="#af52de" title="Regras e avisos automáticos">
                   <AutomationPanel state={actionsState} onChanged={refreshState} />
                 </Gaveta>
               )}

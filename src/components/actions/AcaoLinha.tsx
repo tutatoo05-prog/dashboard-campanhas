@@ -1,5 +1,6 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { ActionItem, ActionStep } from '@/lib/actions.ts'
+import { AppIcon } from '@/components/layout/AppIcon.tsx'
 import { formatCurrency } from '@/lib/format.ts'
 import { StepContent, StepLink } from './StepContent.tsx'
 import { TipoPergunta } from './TipoCampanha.tsx'
@@ -64,15 +65,13 @@ export function AcaoLinha({ action, feita, aberta, passosFeitos, conta, onAbrir,
   const corpoId = `acao-${action.id}`
 
   return (
-    <li className={`ca ${aberta ? 'ca-aberta' : ''} ${feita ? 'ca-feita' : ''}`} style={{ '--ico': COR[action.priority] } as CSSProperties}>
+    <li className={`ca ${aberta ? 'ca-aberta' : ''} ${feita ? 'ca-feita' : ''}`}>
       <div className="ca-linha">
         <button type="button" className="ca-check" onClick={onFeita} aria-pressed={feita} aria-label={feita ? `Desfazer: ${action.title}` : `Marcar como feito: ${action.title}`} title={feita ? 'Desfazer' : 'Marcar como feito'}>
           <i className="fa-solid fa-check" aria-hidden />
         </button>
         <button type="button" className="ca-abrir" onClick={onAbrir} aria-expanded={aberta} aria-controls={corpoId}>
-          <span className="ini-tile-ico" aria-hidden>
-            <i className={`fa-solid ${action.icon}`} />
-          </span>
+          <AppIcon name={action.icon} cor={COR[action.priority]} />
           <span className="ca-txt">
             <b>{titulo}</b>
             <span>{conta ? `${conta} · ${sub}` : sub}</span>

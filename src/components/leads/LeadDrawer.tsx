@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { saveLeadNota } from '@/services/leadService.ts'
 import { formatCurrency } from '@/lib/format.ts'
@@ -96,7 +97,8 @@ export function LeadDrawer({ rico, pessoa, nota, podeEditar, carregandoHistorico
     setNovaTag('')
   }
 
-  return (
+  // No body: dentro da página animada, o "fixed" ficaria preso ao conteúdo e não à tela.
+  return createPortal(
     <>
       <div className="lv-backdrop" onMouseDown={onClose} />
       <aside className="lv-drawer" role="dialog" aria-label={`Detalhes de ${rico.nome || 'lead'}`}>
@@ -248,6 +250,7 @@ export function LeadDrawer({ rico, pessoa, nota, podeEditar, carregandoHistorico
           </button>
         </div>
       </aside>
-    </>
+    </>,
+    document.body,
   )
 }

@@ -2,8 +2,8 @@ import type { CSSProperties } from 'react'
 import { Sticker } from '@/components/flash/Sticker.tsx'
 
 /**
- * Ícone de app com alma de flash de tatuagem: quadrado de cantos arredondados (como os Ajustes do iPhone),
- * fundo de papel de flash tingido com a cor da seção e, dentro, o desenho de tatuagem com contorno de tinta.
+ * Ícone do painel: desenho de flash de tatuagem (contorno de tinta e cor chapada) sobre uma mancha de tinta
+ * com a cor do assunto. Os desenhos ficam em components/flash/iconData.ts e iconesPainel.ts.
  */
 const COR: Record<string, string> = {
   chart: '#2a7fff',
@@ -23,9 +23,9 @@ const COR: Record<string, string> = {
   tools: '#8e8e93',
 }
 
-export function AppIcon({ name, size = 'md' }: { name: string; size?: 'sm' | 'md' | 'lg' }) {
+export function AppIcon({ name, cor, size = 'md' }: { name: string; /** Cor da mancha; sem ela, vale a da seção do menu. */ cor?: string; size?: 'xs' | 'sm' | 'md' | 'lg' }) {
   return (
-    <span className={`app-ico app-ico-${size}`} style={{ '--ico': COR[name] ?? '#8e8e93' } as CSSProperties} aria-hidden="true">
+    <span className={`app-ico app-ico-${size}`} style={{ '--ico': cor ?? COR[name] ?? '#8e8e93' } as CSSProperties} aria-hidden="true">
       <Sticker name={name} flat />
     </span>
   )

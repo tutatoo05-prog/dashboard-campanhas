@@ -31,7 +31,7 @@ const ROUTE_TIPS: Record<string, string[]> = {
   '/acoes': ['Comece pelo vermelho: o urgente é o que mais custa dinheiro.', 'Marque como feito o que já resolveu. A lista zera todo dia.'],
   '/compare': ['Comparar períodos mostra se a campanha melhora de verdade.'],
   '/leads': ['Leads novos chegando. Bora qualificar?'],
-  '/registros': ['Use os filtros pra achar o registro que precisa.'],
+  '/registros': ['Toque numa campanha pra ver quem veio dela.'],
   '/purchases': ['Vendas fechadas! Cruze com o investimento pra achar o ROAS.'],
   '/monitoramento': ['Vermelho aqui é lead escapando. Confere primeiro o que estiver fora do ar.'],
   '/live': ['Lembra de desligar a Live quando ela acabar!'],

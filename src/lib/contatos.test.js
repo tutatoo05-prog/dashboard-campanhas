@@ -1,0 +1,59 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { agruparRegistros } from './mergeRegistros.ts'
+import { montarContatos, porProjeto, rankear, rotuloProjeto } from './contatos.ts'
+
+const agora = new Date('2026-12-15T12:00:00Z').getTime()
+const base = { tipo: 'lead', nome: 'X', email: '', telefone: '', data: '2026-12-01T10:00:00Z', canal: 'Instagram', campanha: '', criativo: '' }
+const lead = (extra) => ({ ...base, planilha: 'Essentials', aba: 'Geral', ...extra })
+const evento = (aba, extra) => ({ ...base, planilha: 'Hotmart', aba, tipo: 'evento', canal: '', ...extra })
+
+test('a mesma pessoa em vários lugares vira um contato, com a situação certa', () => {
+  const pessoas = agruparRegistros([
+    lead({ email: 'ana@x.com' }),
+    lead({ email: 'ana@x.com', planilha: 'Workshops', aba: 'Irezumi' }),
+    evento('Vendas aprovadas', { email: 'ana@x.com', valor: 100 }),
+    lead({ email: 'bia@x.com' }),
+    evento('Carrinho abandonado', { email: 'bia@x.com' }),
+    lead({ email: 'caio@x.com', data: '2026-12-15T09:00:00Z' }),
+    lead({ email: 'duda@x.com' }),
+  ])
+  const contatos = montarContatos(pessoas, [], agora)
+  const situacao = Object.fromEntries(contatos.map((c) => [c.pessoa.email, c.situacao]))
+  assert.deepEqual(situacao, { 'ana@x.com': 'aluno', 'bia@x.com': 'quente', 'caio@x.com': 'novo', 'duda@x.com': 'cadastro' })
+  assert.deepEqual(contatos.find((c) => c.pessoa.email === 'ana@x.com').projetos.sort(), ['Essentials||Geral', 'Workshops||Irezumi'])
+})
+
+test('projetos: eventos da Hotmart ficam de fora e o tipo não conta a pessoa duas vezes', () => {
+  const contatos = montarContatos(
+    agruparRegistros([
+      lead({ email: 'ana@x.com' }),
+      lead({ email: 'ana@x.com', aba: 'Live' }),
+      lead({ email: 'bia@x.com' }),
+      evento('Carrinho abandonado', { email: 'bia@x.com' }),
+    ]),
+    [],
+    agora,
+  )
+  const grupos = porProjeto(contatos)
+  assert.equal(grupos.length, 1)
+  assert.equal(grupos[0].total, 2)
+  assert.deepEqual(grupos[0].projetos.map((p) => [p.nome, p.total]), [['Geral', 2], ['Live', 1]])
+})
+
+test('ranking conta pessoas e compradores; anúncio vazio não entra', () => {
+  const contatos = montarContatos(
+    agruparRegistros([lead({ email: 'a@x.com', criativo: 'Vídeo 1' }), evento('Vendas aprovadas', { email: 'a@x.com' }), lead({ email: 'b@x.com' })]),
+    [],
+    agora,
+  )
+  assert.deepEqual(rankear(contatos, 'canal'), [{ rotulo: 'Instagram', total: 2, comprou: 1 }])
+  assert.deepEqual(rankear(contatos, 'criativo'), [{ rotulo: 'Vídeo 1', total: 1, comprou: 1 }])
+})
+
+test('nome do projeto sem repetição', () => {
+  assert.equal(rotuloProjeto('Essentials||Geral'), 'Essentials')
+  assert.equal(rotuloProjeto('Essentials||Live'), 'Essentials Live')
+  assert.equal(rotuloProjeto('Workshops||Irezumi'), 'Workshop Irezumi')
+  assert.equal(rotuloProjeto('Mentoria particular||Particular'), 'Mentoria particular')
+})
