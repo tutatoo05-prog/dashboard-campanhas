@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { comprasComoLeads, comprasComoVendas, montarRegistros, registrosDosLeads } from './registrosHandler.js'
+import { comPaginaDasCompras, comprasComoLeads, comprasComoVendas, montarRegistros, paginaIdentificada, registrosDosLeads } from './registrosHandler.js'
 
 const lead = (extras = {}) => ({
   nome: 'Ana',
@@ -193,4 +193,25 @@ test('se a leitura das compras como vendas falhar, o resto continua', async () =
     },
   )
   assert.equal(r.records.length, 1)
+})
+
+test('venda da Hotmart sem página ganha a da compra da mesma pessoa; as outras ficam como estão', () => {
+  const compras = [venda({ campanha: 'live' }), venda({ email: 'sem@x.com', telefone: '', campanha: '' })]
+  const paginas = comPaginaDasCompras(
+    [
+      vendaHotmart({ email: 'leandro@x.com', data: '2026-09-24T14:05:00Z', pagina: '' }),
+      vendaHotmart({ email: 'leandro@x.com', data: '2026-11-24T14:05:00Z', pagina: '' }),
+      vendaHotmart({ email: 'sem@x.com', data: '2026-09-24T14:05:00Z', pagina: 'Essentials Membros' }),
+      vendaHotmart({ aba: 'Carrinho abandonado', email: 'leandro@x.com', data: '2026-09-24T14:00:00Z', pagina: '' }),
+    ],
+    compras,
+  ).map((r) => r.pagina)
+  assert.deepEqual(paginas, ['Essentials Live', '', 'Essentials Membros', ''])
+})
+
+test('a página vem do rastreio ou da oferta; só o nome do produto não identifica', () => {
+  assert.equal(paginaIdentificada({ src: 'live', oferta: 'scq7pq9v' }), 'Essentials Live')
+  assert.equal(paginaIdentificada({ oferta: 'scq7pq9v', produto: 'Essentials' }), 'Essentials (página principal)')
+  assert.equal(paginaIdentificada({ produto: 'Essentials' }), '')
+  assert.equal(comprasComoVendas([venda()], [])[0].pagina, 'Essentials Live')
 })

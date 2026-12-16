@@ -188,6 +188,8 @@ export interface Registro {
   /** Qual parcela esta cobrança paga (1ª, 2ª, 3ª...). */
   recorrencia?: number | null
   transacao?: string
+  /** Só nos eventos da Hotmart: página de venda de onde veio (vazio = não identificada). */
+  pagina?: string
 }
 
 /** Evento da Hotmart lido da planilha de tracking (compra, Pix/boleto gerado, carrinho abandonado...). */

@@ -4,6 +4,7 @@
  * Campos de texto aceitam "contém" / "não contém"; números, "pelo menos" / "no máximo"; sim/não, um dos dois.
  * Sem React: dá para testar com node --test.
  */
+import { paginaDaPessoa } from './contatos.ts'
 import { campanhaDe, STATUS_ROTULO, type CategoriaEvento, type RegistroAgrupado } from './mergeRegistros.ts'
 
 export type TipoCampo = 'lista' | 'texto' | 'numero' | 'sim_nao'
@@ -60,6 +61,7 @@ export function receitaDe(pessoa: RegistroAgrupado): number {
 }
 
 export const CAMPOS: Campo[] = [
+  { id: 'pagina', rotulo: 'Página', grupo: 'Origem', tipo: 'lista', valores: (p) => [paginaDaPessoa(p)] },
   { id: 'campanha', rotulo: 'Campanha', grupo: 'Origem', tipo: 'lista', valores: (p) => [campanhaDe(p)] },
   { id: 'canal', rotulo: 'Origem', grupo: 'Origem', tipo: 'lista', valores: (p) => [p.canal || 'Sem rastreamento'] },
   { id: 'criativo', rotulo: 'Criativo', grupo: 'Origem', tipo: 'lista', valores: (p) => [p.criativo || 'Sem criativo'] },

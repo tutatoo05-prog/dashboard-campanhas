@@ -38,6 +38,26 @@ export function rotuloProjeto(chave: string): string {
   return `${tipo === 'Workshops' ? 'Workshop' : tipo} ${nome}`
 }
 
+const PAGINA_DO_PROJETO: Record<string, string> = {
+  'Essentials||Geral': 'Essentials (página principal)',
+  'Mentoria particular||Particular': 'Mentoria Particular',
+}
+
+/**
+ * Página por onde a pessoa veio: a da compra; sem ela, a do último checkout; sem ele, a do último cadastro.
+ * Os nomes são os da tela Recuperar (PAGINAS em server/recuperacao.js).
+ */
+export function paginaDaPessoa(pessoa: Pick<RegistroAgrupado, 'historico'>): string {
+  const { historico } = pessoa // já vem do mais recente para o mais antigo
+  const evento = historico.find((p) => p.categoria === 'venda' && p.pagina) ?? historico.find((p) => p.pagina)
+  if (evento?.pagina) return evento.pagina
+  const cadastro = historico.find((p) => !p.categoria && p.planilha)
+  if (cadastro) return PAGINA_DO_PROJETO[chaveProjeto(cadastro)] ?? rotuloProjeto(chaveProjeto(cadastro))
+  const produto = historico.find((p) => p.produto)?.produto
+  if (!produto) return 'Sem página'
+  return produto === 'Essentials' ? 'Essentials (página não identificada)' : produto
+}
+
 function ms(iso: string): number {
   const valor = iso ? new Date(iso).getTime() : NaN
   return Number.isFinite(valor) ? valor : 0

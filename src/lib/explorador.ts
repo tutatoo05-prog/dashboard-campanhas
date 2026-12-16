@@ -3,17 +3,19 @@
  * agrupa as pessoas por uma dimensão, soma as métricas de cada grupo e monta a série do gráfico.
  * Sem React: dá para testar com node --test.
  */
+import { paginaDaPessoa } from './contatos.ts'
 import { campanhaDe, STATUS_ROTULO, type RegistroAgrupado } from './mergeRegistros.ts'
 import { aplicarRegras, projetoDe, receitaDe, type Regra } from './filtros.ts'
 
 export { receitaDe }
 
-export type Dimensao = 'campanha' | 'canal' | 'projeto' | 'situacao' | 'criativo' | 'pessoa'
+export type Dimensao = 'pagina' | 'campanha' | 'canal' | 'projeto' | 'situacao' | 'criativo' | 'pessoa'
 export type Periodo = '7' | '28' | '90' | '365' | 'tudo'
 export type Granularidade = 'dia' | 'semana' | 'mes'
 export type Metrica = 'pessoas' | 'compraram' | 'pix' | 'abandonaram' | 'conversao' | 'receita'
 
 export const DIMENSOES: { id: Dimensao; rotulo: string }[] = [
+  { id: 'pagina', rotulo: 'Página' },
   { id: 'campanha', rotulo: 'Campanha' },
   { id: 'canal', rotulo: 'Origem' },
   { id: 'projeto', rotulo: 'Tipo · Projeto' },
@@ -55,6 +57,8 @@ export function entradaDe(pessoa: RegistroAgrupado): number {
 
 export function chaveDe(pessoa: RegistroAgrupado, dim: Dimensao): string {
   switch (dim) {
+    case 'pagina':
+      return paginaDaPessoa(pessoa)
     case 'campanha':
       return campanhaDe(pessoa)
     case 'canal':

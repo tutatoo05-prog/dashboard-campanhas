@@ -15,12 +15,12 @@ type DadosContatos = ReturnType<typeof useContatos>
 const VISOES = {
   pessoas: { dim: 'canal', metrica: 'pessoas', periodo: '28' },
   recuperar: {
-    dim: 'campanha',
+    dim: 'pagina',
     metrica: 'abandonaram',
     periodo: '28',
     regras: [{ campo: 'situacao', op: 'em', valores: ['Gerou Pix/boleto', 'Abandonou o carrinho', 'Cancelou/atrasou'] }],
   },
-  compras: { dim: 'campanha', metrica: 'receita', periodo: '90' },
+  compras: { dim: 'pagina', metrica: 'receita', periodo: '90' },
 } satisfies Record<string, InicioExplorar>
 
 /** Aberto ou fechado fica no endereço (?avancado=1): o Voltar do navegador fecha e os outros parâmetros continuam. */

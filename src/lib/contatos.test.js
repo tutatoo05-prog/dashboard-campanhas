@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { agruparRegistros, eventosComoRegistros } from './mergeRegistros.ts'
-import { montarContatos, porProjeto, rankear, rotuloProjeto } from './contatos.ts'
+import { montarContatos, paginaDaPessoa, porProjeto, rankear, rotuloProjeto } from './contatos.ts'
 
 const agora = new Date('2026-12-15T12:00:00Z').getTime()
 const base = { tipo: 'lead', nome: 'X', email: '', telefone: '', data: '2026-12-01T10:00:00Z', canal: 'Instagram', campanha: '', criativo: '' }
@@ -67,4 +67,17 @@ test('usuário sem acesso aos registros: os eventos da Hotmart dizem quem está 
   ])
   const contatos = montarContatos(agruparRegistros([lead, ...eventos]), [])
   assert.deepEqual(Object.fromEntries(contatos.map((c) => [c.pessoa.email, c.situacao])), { 'a@x.com': 'quente', 'b@x.com': 'aluno' })
+})
+
+test('paginaDaPessoa: compra vale mais que checkout, que vale mais que cadastro', () => {
+  const de = (...linhas) => paginaDaPessoa(agruparRegistros(linhas)[0])
+  const p = { email: 'ana@x.com' }
+  const compra = evento('Vendas aprovadas', { ...p, pagina: 'Essentials Live', data: '2026-12-02T10:00:00Z' })
+  const carrinho = evento('Carrinho abandonado', { ...p, pagina: 'Essentials Membros', data: '2026-12-05T10:00:00Z' })
+  assert.equal(de(lead(p), compra, carrinho), 'Essentials Live')
+  assert.equal(de(lead(p), carrinho), 'Essentials Membros')
+  assert.equal(de(lead(p), evento('Vendas aprovadas', p)), 'Essentials (página principal)')
+  assert.equal(de(lead({ ...p, planilha: 'Workshops', aba: 'Irezumi' })), 'Workshop Irezumi')
+  assert.equal(de(evento('Vendas aprovadas', { ...p, produto: 'Essentials' })), 'Essentials (página não identificada)')
+  assert.equal(de(evento('Vendas aprovadas', { ...p, produto: 'Mentoria Essentials' })), 'Mentoria Essentials')
 })
