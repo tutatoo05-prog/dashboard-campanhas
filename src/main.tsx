@@ -21,6 +21,7 @@ import './explorador.css'
 import './apple.css'
 import './inicio.css'
 import './contatos.css'
+import './videos.css'
 import '@/store/themeStore.ts'
 import App from './App.tsx'
 

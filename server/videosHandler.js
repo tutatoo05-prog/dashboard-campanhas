@@ -1,7 +1,7 @@
 import { comCache } from './cacheCurto.js'
 import { TRACKING_SHEET_ID, loadExtraBuyers } from './hotmartEvents.js'
 import { csvToObjects, fetchSheetQueryCsv } from './sheetsCsv.js'
-import { calcularMetricasVideo } from './videosMetrics.js'
+import { PAGINAS_MEDIDAS, calcularMetricasVideo } from './videosMetrics.js'
 import {
   MAX_TRAVA_SEGUNDOS,
   PAGINAS,
@@ -116,13 +116,15 @@ export async function handleVideosRequest(req, res, env, user) {
 
   const dias = Number(url.searchParams.get('dias') ?? 30)
   const video = (url.searchParams.get('video') ?? 'vsl').trim().slice(0, 60) || 'vsl'
+  const pagina = url.searchParams.get('pagina') ?? ''
+  if (pagina && !PAGINAS_MEDIDAS.includes(pagina)) return sendJson(res, 400, { error: 'Página inválida.' })
   if (!PERIODOS.has(dias)) return sendJson(res, 400, { error: 'Período inválido. Use 1 (hoje), 7, 30, 90 ou 0 (tudo).' })
 
   try {
     const { linhas, atualizadoEm } = await lerEventos()
     // Quem já comprou (e-mails): só serve para cruzar com quem se identificou; nunca vai para a tela.
     const compradores = new Set((await loadExtraBuyers(env)).map((c) => c.email).filter(Boolean))
-    return sendJson(res, 200, { success: true, atualizadoEm, ...calcularMetricasVideo(linhas, { video, dias, compradores }) })
+    return sendJson(res, 200, { success: true, atualizadoEm, ...calcularMetricasVideo(linhas, { video, dias, pagina, compradores }) })
   } catch (error) {
     console.error('Erro ao ler os eventos de vídeo:', error.message || error)
     return sendJson(res, 502, { error: 'Não consegui ler a planilha de eventos agora. Tente de novo em instantes.' })

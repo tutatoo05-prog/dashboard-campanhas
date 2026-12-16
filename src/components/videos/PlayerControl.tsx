@@ -1,8 +1,12 @@
 import { confirmar } from '@/components/ui/ConfirmDialog.tsx'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { AppIcon } from '@/components/layout/AppIcon.tsx'
+import { PAGINAS_VIDEO, VSLS_PRONTAS, versaoDoArquivo, type PaginaVideo } from '@/components/videos/paginas.ts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  fetchPaginas,
   fetchPlayerConfig,
+  savePaginas,
   savePlayerConfig,
   type AnimacaoBotao,
   type FormaBotao,
@@ -29,26 +33,27 @@ const PALETA = [
   { nome: 'Branco', cor: '#ffffff' },
 ]
 
-type Painel = 'video' | 'cta' | 'fim' | 'legenda' | 'estilo' | 'ritmo' | 'comportamento' | 'avancado'
+type Painel = 'video' | 'cta' | 'fim' | 'legenda' | 'estilo' | 'ritmo' | 'comportamento' | 'trava' | 'avancado'
 
-/** Cada item vira um botão ao lado do vídeo; clicar abre as opções dele num painel (o vídeo continua à vista). */
-const ITENS: { id: Painel; icone: string; nome: string; titulo: string }[] = [
-  { id: 'video', icone: 'fa-film', nome: 'Vídeo', titulo: 'Qual VSL toca aqui' },
-  { id: 'cta', icone: 'fa-cart-shopping', nome: 'Compra', titulo: 'Botão de compra' },
-  { id: 'fim', icone: 'fa-flag-checkered', nome: 'Fim', titulo: 'Tela final' },
-  { id: 'legenda', icone: 'fa-closed-captioning', nome: 'Legenda', titulo: 'Legendas (botão CC)' },
-  { id: 'estilo', icone: 'fa-palette', nome: 'Cores', titulo: 'Cores e estilo' },
-  { id: 'ritmo', icone: 'fa-gauge-high', nome: 'Barra', titulo: 'Ritmo da barra de progresso' },
-  { id: 'comportamento', icone: 'fa-sliders', nome: 'Regras', titulo: 'Comportamento' },
-  { id: 'avancado', icone: 'fa-code', nome: 'Avançado', titulo: 'Arquivos do vídeo e código para colar' },
+/** Cada item vira um botão embaixo do vídeo; clicar abre as opções dele ao lado (o vídeo continua à vista). */
+const ITENS: { id: Painel; icone: string; cor: string; nome: string; titulo: string }[] = [
+  { id: 'video', icone: 'play', cor: '#e63946', nome: 'Vídeo', titulo: 'Qual vídeo toca' },
+  { id: 'cta', icone: 'cart', cor: '#2ea44f', nome: 'Compra', titulo: 'Botão de compra' },
+  { id: 'fim', icone: 'bandeira', cor: '#2a7fff', nome: 'Final', titulo: 'Tela final' },
+  { id: 'estilo', icone: 'bottle', cor: '#9b5de5', nome: 'Cores', titulo: 'Cores e estilo' },
+  { id: 'ritmo', icone: 'relogio', cor: '#ff9500', nome: 'Barra', titulo: 'Ritmo da barra de progresso' },
+  { id: 'legenda', icone: 'scroll', cor: '#2a9d8f', nome: 'Legenda', titulo: 'Legendas (botão CC)' },
+  { id: 'comportamento', icone: 'gear', cor: '#8e8e93', nome: 'Regras', titulo: 'O que a pessoa pode fazer' },
+  { id: 'trava', icone: 'ampulheta', cor: '#e9b200', nome: 'Trava', titulo: 'Trava ao abrir a página' },
+  { id: 'avancado', icone: 'tools', cor: '#8e8e93', nome: 'Avançado', titulo: 'Arquivos e código para colar' },
 ]
 
-/** VSLs prontas (arquivos na pasta de vídeos do servidor). Escolher uma troca HD e leve juntos. */
-const VSLS_PRONTAS = [
-  { id: 'v1', nome: 'VSL antiga · horizontal 16:9', hd: 'vsl-v1-720.mp4', leve: 'vsl-v1-480.mp4', ratio: '16 / 9' },
-  { id: 'v3', nome: 'VSL mentoria · horizontal 16:9 (Live e Membros)', hd: 'vsl-v3-720.mp4', leve: 'vsl-v3-480.mp4', ratio: '16 / 9' },
-  { id: 'v2', nome:'VSL nova · vertical 9:16 (23 min)', hd: 'vsl-v2-720.mp4', leve: 'vsl-v2-480.mp4', ratio: '9 / 16' },
-]
+function textoTempo(segundos: number): string {
+  if (segundos <= 0) return 'sem trava'
+  if (segundos < 60) return `${segundos} s`
+  const resto = segundos % 60
+  return `${Math.floor(segundos / 60)} min${resto ? ` ${resto} s` : ''}`
+}
 
 function iframeCode(video: string, vertical = false): string {
   // padding-top em % conta sobre a largura do PAI: no vertical usamos aspect-ratio (com max-width no mesmo elemento)
@@ -133,11 +138,26 @@ function Cartao({ id, titulo, destaque, visivel, children }: { id: string; titul
   )
 }
 
-export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; ratio?: string }) {
+interface Props {
+  pagina: PaginaVideo
+  onPagina: (pagina: PaginaVideo) => void
+  /** Números de cada página (id → texto curto), mostrados nas capas do carrossel. */
+  numeros: Record<string, string>
+}
+
+/** Carrossel com o vídeo de cada página: a do centro é o player de verdade, e o que se muda embaixo aparece nele ao vivo. */
+export function PlayerControl({ pagina, onPagina, numeros }: Props) {
+  const { video } = pagina
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: ['player-config', video], queryFn: () => fetchPlayerConfig(video), retry: false })
+  const travas = useQuery({ queryKey: ['paginas-config'], queryFn: fetchPaginas, retry: false })
   const estado = query.data
-  const [form, setForm] = useState<PlayerConfig | null>(null)
+  // O rascunho sabe de que vídeo (ou página) é: trocar de página nunca leva as opções de um vídeo para o outro.
+  const [rascunho, setRascunho] = useState<{ video: string; config: PlayerConfig } | null>(null)
+  const [rascunhoTrava, setRascunhoTrava] = useState<{ pagina: string; segundos: number } | null>(null)
+  const form = rascunho?.video === video ? rascunho.config : (estado?.config ?? null)
+  const travaSalva = travas.data?.paginas[pagina.id].config.travaSegundos ?? 0
+  const trava = rascunhoTrava?.pagina === pagina.id ? rascunhoTrava.segundos : travaSalva
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ kind: 'ok' | 'erro'; text: string } | null>(null)
   const [pronto, setPronto] = useState(false)
@@ -148,11 +168,7 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
   const [copied, setCopied] = useState(false)
   const [previaKey, setPreviaKey] = useState(0)
   const iframeRef = useRef<HTMLIFrameElement>(null)
-
-  // o formulário nasce do que está salvo; depois disso só o próprio usuário mexe nele
-  useEffect(() => {
-    if (estado) setForm(structuredClone(estado.config))
-  }, [estado])
+  const cartaoRef = useRef<HTMLElement>(null)
 
   const enviar = useCallback((mensagem: unknown) => {
     iframeRef.current?.contentWindow?.postMessage(mensagem, PLAYER_ORIGIN)
@@ -187,27 +203,32 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
     return () => window.removeEventListener('message', aoReceber)
   }, [])
 
-  if (query.isLoading) return <section className="surface-card p-4"><div className="skeleton h-24 w-full" /></section>
-  if (query.error) {
-    return (
-      <section className="surface-card border-red-500/30 p-4 text-sm text-red-300" role="alert">
-        {(query.error as Error).message}
-      </section>
-    )
-  }
-  if (!estado || !form) return null
-
-  // a proporção segue o vídeo que está escolhido (não o lugar), para a prévia nunca ficar com barras pretas
-  const vslEscolhida = VSLS_PRONTAS.find((v) => v.hd === form.arquivos.hd && v.leve === form.arquivos.leve)
-  // o player só carrega o arquivo do que está SALVO (a prévia ao vivo não troca o vídeo), então o quadro segue o salvo
-  const vslSalva = VSLS_PRONTAS.find((v) => v.hd === estado.config.arquivos.hd && v.leve === estado.config.arquivos.leve)
-  const vertical = (vslSalva?.ratio ?? ratio) === '9 / 16'
-  const videoMudou = form.arquivos.hd !== estado.config.arquivos.hd || form.arquivos.leve !== estado.config.arquivos.leve
-  const alterado = JSON.stringify(form) !== JSON.stringify(estado.config)
+  const vslEscolhida = form && VSLS_PRONTAS.find((v) => v.hd === form.arquivos.hd && v.leve === form.arquivos.leve)
+  const configMudou = Boolean(form && estado && JSON.stringify(form) !== JSON.stringify(estado.config))
+  const travaMudou = trava !== travaSalva
+  const alterado = configMudou || travaMudou
   const maxSegundo = Math.max(60, duracao)
+  const outras = PAGINAS_VIDEO.filter((p) => p.video === video && p.id !== pagina.id)
+  const indice = PAGINAS_VIDEO.findIndex((p) => p.id === pagina.id)
+  const falha = (query.error ?? travas.error) as Error | null
+
+  async function irPara(proxima: PaginaVideo) {
+    if (proxima.id === pagina.id || saving) return
+    if (alterado) {
+      const ok = await confirmar({ titulo: `Sair de ${pagina.nome} sem salvar?`, texto: 'O que você mudou neste vídeo será perdido.', confirmar: 'Sair sem salvar', cancelar: 'Continuar aqui', perigo: true })
+      if (!ok) return
+    }
+    setRascunho(null)
+    setRascunhoTrava(null)
+    setMessage(null)
+    setPronto(false)
+    onPagina(proxima)
+  }
+  const vizinha = (passo: number) => PAGINAS_VIDEO[(indice + passo + PAGINAS_VIDEO.length) % PAGINAS_VIDEO.length]
 
   function mudar(parcial: (atual: PlayerConfig) => PlayerConfig) {
-    setForm((atual) => (atual ? parcial(structuredClone(atual)) : atual))
+    if (!form) return
+    setRascunho((atual) => ({ video, config: parcial(structuredClone(atual?.video === video ? atual.config : form)) }))
     setMessage(null)
   }
 
@@ -228,11 +249,17 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
     setSaving(true)
     setMessage(null)
     try {
-      const novo: PlayerConfigState = await savePlayerConfig(video, form)
-      queryClient.setQueryData(['player-config', video], novo)
-      setForm(structuredClone(novo.config))
-      setPreviaKey((k) => k + 1) // recarrega a prévia: só assim ela passa a tocar o arquivo salvo
-      setMessage({ kind: 'ok', text: 'Salvo. Vale para quem abrir a página a partir de agora; quem já está assistindo termina com a versão antiga.' })
+      if (configMudou) {
+        const novo: PlayerConfigState = await savePlayerConfig(video, form)
+        queryClient.setQueryData(['player-config', video], novo)
+        setRascunho(null)
+        setPreviaKey((k) => k + 1) // recarrega a prévia: só assim ela passa a tocar o arquivo salvo
+      }
+      if (travaMudou) {
+        queryClient.setQueryData(['paginas-config'], await savePaginas({ [pagina.id]: trava }))
+        setRascunhoTrava(null)
+      }
+      setMessage({ kind: 'ok', text: 'Salvo. Vale para quem abrir a página a partir de agora.' })
     } catch (erro) {
       setMessage({ kind: 'erro', text: (erro as Error).message })
     } finally {
@@ -240,9 +267,30 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
     }
   }
 
+  function abrir(id: Painel) {
+    setAberto(aberto === id ? null : id)
+    // No celular as opções abrem embaixo do vídeo: sobe até ele para os dois ficarem à vista.
+    if (aberto !== id && window.matchMedia('(max-width: 1099px)').matches) {
+      requestAnimationFrame(() => cartaoRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+    }
+  }
+
+  function resumoDo(id: Painel): string {
+    if (id === 'trava') return travas.data ? textoTempo(trava) : '…'
+    if (!form) return '…'
+    if (id === 'video') return versaoDoArquivo(form.arquivos.hd) || 'outro arquivo'
+    if (id === 'cta') return form.cta.ativo ? `em ${formatClock(form.cta.segundo)}` : 'desligado'
+    if (id === 'fim') return form.fim.ativo ? 'ligada' : 'desligada'
+    if (id === 'legenda') return form.legenda.ativo ? 'ligada' : 'desligada'
+    if (id === 'ritmo') return form.barraFalsa.ativo ? 'com ritmo' : 'normal'
+    if (id === 'comportamento') return form.permitirAvancar ? 'pode pular' : 'não pula'
+    if (id === 'estilo') return form.aparencia.corBotao.toUpperCase()
+    return 'arquivos'
+  }
+
   async function copiar() {
     try {
-      await navigator.clipboard.writeText(iframeCode(video, vertical))
+      await navigator.clipboard.writeText(iframeCode(video, vslEscolhida?.vertical))
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     } catch {
@@ -251,126 +299,134 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
   }
 
   return (
-    <section className="surface-card p-4" data-tour="Controle do player" data-tour-text="Monte o player: cores, botão de compra num minuto, o que acontece no fim. A prévia mostra tudo ao vivo; salvou, as páginas já usam.">
-      <p className="section-label">Controle do player</p>
-      <h3 className="section-title mt-1 mb-1">Como o vídeo se comporta nas páginas</h3>
-      <p className="mb-4 text-xs text-zinc-500">
-        {estado.salvo
-          ? `Salvo${estado.atualizadoPor ? ` por ${estado.atualizadoPor}` : ''}${estado.atualizadoEm ? ` em ${new Date(estado.atualizadoEm).toLocaleString('pt-BR')}` : ''}.`
-          : 'Nada salvo ainda: as páginas usam o padrão do player.'}
-      </p>
-
-      {estado.precisaMigracao && (
-        <div className="migration-note mb-4" role="status">
-          <i className="fa-solid fa-database" />
-          <div>
-            <b>Falta criar a tabela no banco.</b> Rode o bloco "Central de vídeos" de <code>db/schema.sql</code> no SQL Editor do
-            Supabase. Até lá o player usa o padrão e este painel não consegue salvar.
+    <section ref={cartaoRef} className="wg-card vc" aria-roledescription="carrossel" aria-label="Vídeo de cada página" data-tour="Vídeo de cada página" data-tour-text="Passe para o lado para ver o vídeo de cada página. O que você mudar embaixo aparece no vídeo na hora e só vale depois de salvar.">
+      <div className={`vc-corpo ${aberto ? 'vc-corpo-aberto' : ''}`}>
+        <div className="vc-centro">
+          <div className="vc-palco">
+            {PAGINAS_VIDEO.map((p, i) => {
+              const passo = (i - indice + PAGINAS_VIDEO.length) % PAGINAS_VIDEO.length
+              const ativa = passo === 0
+              return (
+                <div key={p.id} className="vc-slide" data-pos={ativa ? 'centro' : passo === 1 ? 'depois' : 'antes'} style={{ backgroundImage: `url(${p.capa})` }}>
+                  {ativa ? (
+                    <iframe
+                      key={previaKey}
+                      ref={iframeRef}
+                      src={`${PLAYER_URL}?v=${p.video}&manual=1`}
+                      title={`Vídeo da página ${p.nome}`}
+                      allow="autoplay; fullscreen; picture-in-picture"
+                      onLoad={() => {
+                        setPronto(false)
+                        setPlayerAntigo(false)
+                      }}
+                    />
+                  ) : (
+                    <button type="button" className="vc-capa" onClick={() => void irPara(p)} aria-label={`Ver o vídeo da página ${p.nome}`}>
+                      <b>{p.nome}</b>
+                      {numeros[p.id] && <span>{numeros[p.id]}</span>}
+                    </button>
+                  )}
+                </div>
+              )
+            })}
           </div>
-        </div>
-      )}
 
-      <div className={`pc-palco ${aberto ? 'pc-palco-aberto' : ''}`}>
-        {/* ───── prévia ao vivo no centro: sempre à vista ───── */}
-        <div className="pc-previa">
-          <div
-            className="relative overflow-hidden rounded-xl bg-black"
-            style={vertical ? { aspectRatio: '9 / 16', maxWidth: 340, marginInline: 'auto' } : { paddingTop: '56.25%' }}
-          >
-            <iframe
-              key={previaKey}
-              ref={iframeRef}
-              src={`${PLAYER_URL}?v=${video}&manual=1`}
-              title="Prévia do player"
-              allow="autoplay; fullscreen; picture-in-picture"
-              className="absolute inset-0 h-full w-full border-0"
-              onLoad={() => {
-                setPronto(false)
-                setPlayerAntigo(false)
-              }}
-            />
-          </div>
-          {playerAntigo && (
-            <div className="migration-note mt-3" role="status">
-              <i className="fa-solid fa-triangle-exclamation" />
-              <div>
-                <b>O player publicado ainda é a versão antiga.</b> A prévia ao vivo e os testes só funcionam depois de subir o conteúdo
-                de <code>dist-player/</code> em <code>/produtos/player/</code> no Plesk. Pode salvar as opções agora: elas passam a valer
-                quando o player novo for publicado.
-              </div>
+          <div className="vc-legenda">
+            <button type="button" className="pc-cal" onClick={() => void irPara(vizinha(-1))} aria-label={`Página anterior: ${vizinha(-1).nome}`}>
+              <i className="fa-solid fa-chevron-left" aria-hidden />
+            </button>
+            <div className="vc-nome" aria-live="polite">
+              <h2>{pagina.nome}</h2>
+              <p>
+                {vslEscolhida ? `${vslEscolhida.nome} · ${vslEscolhida.detalhe}` : (form?.arquivos.hd ?? 'Carregando…')}
+              </p>
+              <span className="vc-pontos" aria-hidden>
+                {PAGINAS_VIDEO.map((p) => (
+                  <i key={p.id} data-on={p.id === pagina.id} />
+                ))}
+              </span>
             </div>
-          )}
-          <div className="pc-testes">
-            <button type="button" className="chip-btn" disabled={!pronto || !form.cta.ativo} onClick={() => enviar({ type: 'previa-cmd', cmd: 'testar-cta' })}>
-              <i className="fa-solid fa-play" aria-hidden="true" /> Testar o botão de compra
-            </button>
-            <button type="button" className="chip-btn" disabled={!pronto || !form.fim.ativo} onClick={() => enviar({ type: 'previa-cmd', cmd: 'ver-fim' })}>
-              <i className="fa-solid fa-flag-checkered" aria-hidden="true" /> Ver tela final
-            </button>
-            <button type="button" className="chip-btn" disabled={!pronto} onClick={() => enviar({ type: 'previa-cmd', cmd: 'reiniciar' })}>
-              <i className="fa-solid fa-rotate-left" aria-hidden="true" /> Recomeçar
+            <button type="button" className="pc-cal" onClick={() => void irPara(vizinha(1))} aria-label={`Próxima página: ${vizinha(1).nome}`}>
+              <i className="fa-solid fa-chevron-right" aria-hidden />
             </button>
           </div>
-          <p className="mt-2 text-xs text-zinc-500">
-            A prévia muda ao vivo, sem salvar. Clique no botão de compra dentro dela para abrir as opções dele.
-          </p>
-        </div>
 
-        {/* ───── botões ao lado do vídeo: cada um abre as opções de um assunto ───── */}
-        <nav className="pc-rail" aria-label="Opções do player">
-          {ITENS.map((item) => {
-            const ligado = item.id === 'cta' ? form.cta.ativo : item.id === 'fim' ? form.fim.ativo : item.id === 'ritmo' ? form.barraFalsa.ativo : item.id === 'legenda' ? form.legenda.ativo : false
-            return (
-              <button
-                key={item.id}
-                type="button"
-                className={`pc-rail-btn ${aberto === item.id ? 'pc-rail-btn-on' : ''}`}
-                aria-pressed={aberto === item.id}
-                title={item.titulo}
-                onClick={() => setAberto((atual) => (atual === item.id ? null : item.id))}
-              >
-                <i className={`fa-solid ${item.icone}`} aria-hidden="true" />
-                <span>{item.nome}</span>
-                {ligado && <em className="pc-rail-ponto" aria-label="ligado" />}
-              </button>
-            )
-          })}
-        </nav>
-
-        {/* ───── painel com as opções do botão escolhido ───── */}
-        <aside className="pc-painel" hidden={!aberto} aria-label="Opções">
-          <div className="pc-painel-cab">
-            <b>{ITENS.find((item) => item.id === aberto)?.titulo}</b>
-            <button type="button" className="pc-painel-x" aria-label="Fechar" onClick={() => setAberto(null)}>
-              <i className="fa-solid fa-xmark" aria-hidden="true" />
-            </button>
-          </div>
-          <div className="pc-cartoes">
-          <Cartao id="pc-video" titulo="Qual VSL toca aqui" destaque={false} visivel={aberto === 'video'}>
-            <b className="block text-sm text-zinc-100">Qual VSL toca neste lugar</b>
-            <p className="mb-2 text-xs text-zinc-500">
-              Vale para todas as páginas que usam o player “{video}”. Troca o arquivo HD e o leve juntos; o vídeo só muda na prévia e nas páginas depois de salvar.
+          {outras.length > 0 && (
+            <p className="vc-nota">
+              {pagina.nome} e {outras.map((p) => p.nome).join(' e ')} usam o mesmo vídeo: o que você mudar aqui vale nas duas. Só a trava é de cada página.
             </p>
-            <div className="pc-campos">
-              {VSLS_PRONTAS.map((v) => (
-                <button
-                  key={v.id}
-                  type="button"
-                  className={`chip-btn ${vslEscolhida?.id === v.id ? 'seg-btn-active' : ''}`}
-                  aria-pressed={vslEscolhida?.id === v.id}
-                  onClick={() => mudar((c) => ({ ...c, arquivos: { hd: v.hd, leve: v.leve } }))}
-                >
-                  {v.nome}
-                </button>
-              ))}
-              {videoMudou && (
-                <p className="text-xs text-amber-300">
-                  Vídeo trocado, mas ainda não salvo: a prévia continua com o vídeo anterior. Clique em <b>Salvar</b> e ela recarrega com o novo.
-                </p>
-              )}
-              {!vslEscolhida &&<p className="text-xs text-amber-300">Arquivos personalizados ({form.arquivos.hd}). Edite em “Avançado”.</p>}
+          )}
+          {falha && <p className="ini-aviso">{falha.message === 'SESSION_EXPIRED' ? 'Sua sessão expirou. Faça login novamente.' : falha.message}</p>}
+          {(estado?.precisaMigracao || travas.data?.precisaMigracao) && (
+            <p className="ini-aviso">Falta criar a tabela video_config no banco (bloco "Central de vídeos" de db/schema.sql). Até lá não dá para salvar.</p>
+          )}
+          {playerAntigo && <p className="ini-aviso">O player publicado é uma versão antiga: a prévia não acompanha as mudanças, mas salvar funciona.</p>}
+
+          <nav className="vc-opcoes" aria-label="O que mudar no vídeo">
+            {ITENS.map((item) => (
+              <button key={item.id} type="button" className="vc-op" style={{ '--ico': item.cor } as CSSProperties} aria-pressed={aberto === item.id} title={item.titulo} disabled={!form} onClick={() => abrir(item.id)}>
+                <AppIcon name={item.icone} cor={item.cor} size="sm" />
+                <span>
+                  <b>{item.nome}</b>
+                  <small>{resumoDo(item.id)}</small>
+                </span>
+              </button>
+            ))}
+          </nav>
+        </div>
+
+        {aberto && form && estado && (
+          <aside className="vc-painel" aria-label="Opções">
+            <div className="wg-head">
+              <h3 className="wg-titulo">{ITENS.find((item) => item.id === aberto)?.titulo}</h3>
+              <button type="button" className="pc-cal" aria-label="Fechar opções" onClick={() => setAberto(null)}>
+                <i className="fa-solid fa-xmark" aria-hidden />
+              </button>
             </div>
-          </Cartao>
+            <div className="pc-cartoes">
+              <Cartao id="pc-video" titulo="Qual vídeo toca" destaque={false} visivel={aberto === 'video'}>
+                <ul className="wg-lista vc-vsls">
+                  {VSLS_PRONTAS.map((v) => (
+                    <li key={v.id}>
+                      <button type="button" aria-pressed={vslEscolhida?.id === v.id} onClick={() => mudar((c) => ({ ...c, arquivos: { hd: v.hd, leve: v.leve } }))}>
+                        <span className="ini-lista-txt">
+                          <b>{v.nome}</b>
+                          <small>{v.detalhe}</small>
+                        </span>
+                        {vslEscolhida?.id === v.id && <i className="fa-solid fa-check" aria-hidden />}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                {form.arquivos.hd !== estado.config.arquivos.hd && <p className="vc-dica">Salve para ver o vídeo novo na prévia. Até lá, ela e a página continuam com o anterior.</p>}
+                {!vslEscolhida && <p className="vc-dica">Arquivo fora da lista: {form.arquivos.hd}. Edite em Avançado.</p>}
+              </Cartao>
+
+              <Cartao id="pc-trava" titulo="Trava ao abrir a página" destaque={false} visivel={aberto === 'trava'}>
+                {travas.data && (
+                  <>
+                    <label className="block">
+                      <span className="pc-label">
+                        Página presa por <b className="text-zinc-100">{textoTempo(trava)}</b>
+                      </span>
+                      <input
+                        type="range"
+                        className="pc-range"
+                        min={0}
+                        max={travas.data.maximo}
+                        step={5}
+                        value={trava}
+                        aria-label={`Tempo da trava da página ${pagina.nome}, em segundos`}
+                        onChange={(e) => {
+                          setRascunhoTrava({ pagina: pagina.id, segundos: Number(e.target.value) })
+                          setMessage(null)
+                        }}
+                      />
+                    </label>
+                    <p className="vc-dica">Ao abrir {pagina.nome}, a pessoa não rola e não vê o menu por esse tempo, para prestar atenção no vídeo. Zero tira a trava. Vale só nesta página.</p>
+                  </>
+                )}
+              </Cartao>
 
           <Cartao id="pc-cta" titulo="Botão de compra" destaque={destaque === 'cta'} visivel={aberto === 'cta'}>
             <Interruptor
@@ -384,6 +440,9 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
             />
             {form.cta.ativo && (
               <div className="pc-campos">
+                <button type="button" className="pc-conta" disabled={!pronto} onClick={() => enviar({ type: 'previa-cmd', cmd: 'testar-cta' })}>
+                  <i className="fa-solid fa-play" aria-hidden /> Testar no vídeo
+                </button>
                 <label className="block">
                   <span className="pc-label">Texto do botão</span>
                   <input className="filter-select w-full" maxLength={60} value={form.cta.texto} onChange={(e) => mudar((c) => ({ ...c, cta: { ...c.cta, texto: e.target.value } }))} />
@@ -467,6 +526,9 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
             />
             {form.fim.ativo && (
               <div className="pc-campos">
+                <button type="button" className="pc-conta" disabled={!pronto} onClick={() => enviar({ type: 'previa-cmd', cmd: 'ver-fim' })}>
+                  <i className="fa-solid fa-play" aria-hidden /> Ver no vídeo
+                </button>
                 <label className="block">
                   <span className="pc-label">Mensagem (opcional)</span>
                   <input className="filter-select w-full" maxLength={120} value={form.fim.titulo} onChange={(e) => mudar((c) => ({ ...c, fim: { ...c.fim, titulo: e.target.value } }))} />
@@ -515,7 +577,6 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
           </Cartao>
 
           <Cartao id="pc-estilo" titulo="Cores e estilo" destaque={false} visivel={aberto === 'estilo'}>
-            <b className="block text-sm text-zinc-100">Cores e estilo</b>
             <div className="pc-paleta" role="group" aria-label="Cores prontas">
               {PALETA.map((item) => (
                 <button
@@ -562,7 +623,7 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
                 <Ajuste rotulo="Trechos rápidos" unidade="x" min={1} max={10} passo={0.5} valor={form.barraFalsa.rapido} onChange={(n) => mudarRitmo({ rapido: n })} />
                 <p className="text-xs text-zinc-500">
                   Depois da arrancada a barra alterna entre lento e rápido. Não importa o ritmo: ela sempre chega a 100% junto com o fim do
-                  vídeo. Teste na prévia ao lado.
+                  vídeo. Teste no vídeo ao lado.
                 </p>
               </div>
             )}
@@ -593,9 +654,8 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
             </label>
           </Cartao>
 
-          <details className="pc-card pc-avancado" hidden={aberto !== 'avancado'}>
-            <summary>Avançado: arquivos do vídeo e código para colar</summary>
-            <div className="pc-campos mt-3">
+          <Cartao id="pc-avancado" titulo="Avançado" destaque={false} visivel={aberto === 'avancado'}>
+            <div className="pc-campos">
               <label className="block">
                 <span className="pc-label">Arquivo HD (computador)</span>
                 <input className="filter-select w-full" value={form.arquivos.hd} onChange={(e) => mudar((c) => ({ ...c, arquivos: { ...c.arquivos, hd: e.target.value } }))} />
@@ -612,47 +672,53 @@ export function PlayerControl({ video, ratio = '16 / 9' }: { video: string; rati
                     {copied ? 'Copiado!' : 'Copiar código'}
                   </button>
                 </div>
-                <textarea readOnly rows={5} className="filter-select w-full font-mono text-xs" value={iframeCode(video, vertical)} onFocus={(e) => e.currentTarget.select()} />
+                <textarea readOnly rows={5} className="filter-select w-full font-mono text-xs" value={iframeCode(video, vslEscolhida?.vertical)} onFocus={(e) => e.currentTarget.select()} />
                 <p className="mt-1 text-xs text-zinc-500">
                   Essentials, Membros e Live já usam o player. Em uma página nova, esse código mostra o vídeo com as opções acima; para
                   também medir o vídeo e abrir o checkout, a página precisa da ponte <code>vsl-embed.js</code> do projeto produtos.
                 </p>
               </div>
+              <button
+                type="button"
+                className="pc-conta"
+                onClick={async () => {
+                  const ok = await confirmar({ titulo: 'Voltar todas as opções deste vídeo ao padrão?', texto: 'Só vale depois de salvar.', confirmar: 'Restaurar padrão' })
+                  if (ok) mudar(() => structuredClone(estado.padrao))
+                }}
+              >
+                Restaurar padrão
+              </button>
             </div>
-          </details>
-          </div>
-        </aside>
-      </div>
-
-      {/* ───── barra de salvar sempre à vista ───── */}
-      <div className="pc-salvar">
-        <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-gold disabled:opacity-60" disabled={saving || !alterado || estado.precisaMigracao} onClick={() => void salvar()}>
-            {saving ? 'Salvando...' : 'Salvar'}
-          </button>
-          <button
-            type="button"
-            className="chip-btn"
-            disabled={saving}
-            onClick={async () => {
-              const ok = await confirmar({
-                titulo: 'Voltar todas as opções do player ao padrão?',
-                texto: 'Só vale depois de salvar.',
-                confirmar: 'Restaurar padrão',
-              })
-              if (ok) mudar(() => structuredClone(estado.padrao))
-            }}
-          >
-            Restaurar padrão
-          </button>
-          {alterado && !message && <span className="text-xs text-amber-300">Mudanças ainda não salvas.</span>}
-        </div>
-        {message && (
-          <p className={`text-sm ${message.kind === 'ok' ? 'text-emerald-300' : 'text-red-300'}`} role={message.kind === 'erro' ? 'alert' : 'status'}>
-            {message.text}
-          </p>
+          </Cartao>
+            </div>
+          </aside>
         )}
       </div>
+
+      {(alterado || message) && (
+        <div className="vc-salvar" role="status">
+          <p className={message?.kind === 'erro' ? 'vc-erro' : ''}>{message?.text ?? (configMudou && outras.length ? `Mudanças não salvas. Valem em ${[pagina, ...outras].map((p) => p.nome).join(' e ')}.` : 'Mudanças não salvas.')}</p>
+          {alterado && (
+            <>
+              <button
+                type="button"
+                className="pc-conta"
+                disabled={saving}
+                onClick={() => {
+                  setRascunho(null)
+                  setRascunhoTrava(null)
+                  setMessage(null)
+                }}
+              >
+                Desfazer
+              </button>
+              <button type="button" className="btn-gold" disabled={saving || estado?.precisaMigracao} onClick={() => void salvar()}>
+                {saving ? 'Salvando…' : 'Salvar'}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </section>
   )
 }

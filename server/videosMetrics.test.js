@@ -98,3 +98,13 @@ test('período "hoje" (dias = 1) conta só os eventos do dia', () => {
   assert.equal(r.resumo.espectadores, 1)
   assert.equal(r.porDia.length, 1)
 })
+
+test('pagina separa Live e Membros, que usam o mesmo vídeo', () => {
+  const live = { video: 'vsl-mentoria', variante: 'live' }
+  const membros = { video: 'vsl-mentoria', variante: 'membros' }
+  const linhas = [ev('visita', 'a', live), ev('visita', 'b', live), ev('video_play', 'a', live), ev('visita', 'c', membros), ev('video_play', 'c', membros)]
+  const de = (pagina) => calcularMetricasVideo(linhas, { hoje: HOJE, video: 'vsl-mentoria', pagina }).resumo
+  assert.deepEqual([de('Live').espectadores, de('Live').visitantes, de('Live').taxaPlay], [1, 2, 50])
+  assert.deepEqual([de('Membros').espectadores, de('Membros').visitantes], [1, 1])
+  assert.equal(de('').espectadores, 2)
+})

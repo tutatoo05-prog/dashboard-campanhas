@@ -26,14 +26,15 @@ export const PADRAO = {
   legenda: { ativo: false, ligada: true, tamanho: 'm', posicao: 'baixo' },
 }
 
-/** O que muda por vídeo em relação ao PADRAO. Ids sem entrada (inclusive `vsl`) usam o PADRAO como está. */
+/** O que muda por vídeo em relação ao PADRAO (igual ao VSLS do projeto produtos). Ids sem entrada usam o PADRAO como está. */
 const PADROES_POR_VIDEO = {
+  vsl: { arquivos: { hd: 'vsl-v4-720.mp4', leve: 'vsl-v4-480.mp4' } },
   'vsl-mentoria': { arquivos: { hd: 'vsl-v3-720.mp4', leve: 'vsl-v3-480.mp4' } },
   'vsl-vertical': { arquivos: { hd: 'vsl-v2-720.mp4', leve: 'vsl-v2-480.mp4' } },
 }
 
 /** Ids de vídeo que o player hospedado realmente usa (o tracking por segundo só aceita estes). */
-export const VIDEOS_CONHECIDOS = ['vsl', ...Object.keys(PADROES_POR_VIDEO)]
+export const VIDEOS_CONHECIDOS = Object.keys(PADROES_POR_VIDEO)
 
 /** Configuração padrão do vídeo: o PADRAO com os arquivos dele, quando forem diferentes. */
 export function padraoDe(video) {

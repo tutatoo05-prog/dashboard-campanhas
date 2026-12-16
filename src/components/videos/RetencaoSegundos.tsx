@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react'
+import { versaoDoArquivo } from '@/components/videos/paginas.ts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { fetchRetencao, fetchRetencaoDiff, saveVersaoNotas, type RetencaoVersao } from '@/services/videoService.ts'
+import { fetchPlayerConfig, fetchRetencao, fetchRetencaoDiff, saveVersaoNotas, type RetencaoVersao } from '@/services/videoService.ts'
 import { formatNumber } from '@/lib/format.ts'
 
 const CORES = ['#ff8a1f', '#5ab0ff', '#7ddc8a', '#d98bff']
 const GRID = 'var(--chart-grid)'
 const AXIS = 'var(--muted)'
-const TOOLTIP_STYLE = { background: 'var(--card)', border: '3px solid var(--line)', borderRadius: 10, boxShadow: '3px 3px 0 var(--shade)', color: 'var(--ink)', fontSize: 12 }
+const TOOLTIP_STYLE = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, color: 'var(--ink)', fontSize: 12 }
 const VERSAO_VALIDA = /^[A-Za-z0-9][\w.-]{0,19}$/
 
 /** Nome de cada VSL para a tela (o id é o `?v=` do player). Só estas duas estão em uso; a vertical fica fora da lista de cadastro. */
@@ -24,16 +25,20 @@ const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).
  * Curva de retenção segundo a segundo. Cada versão (Essentials v1, Live e Membros v3, v1.1...) vira uma linha no MESMO
  * gráfico, para comparar onde a queda melhorou ou piorou, mesmo entre vídeos diferentes.
  */
-export function RetencaoSegundos() {
+export function RetencaoSegundos({ video }: { video: string }) {
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: ['videos-retencao'], queryFn: () => fetchRetencao(), retry: false })
+  // A versão que está tocando agora (a mesma consulta do carrossel, já em memória).
+  const player = useQuery({ queryKey: ['player-config', video], queryFn: () => fetchPlayerConfig(video), retry: false })
+  const tocando = versaoDoArquivo(player.data?.config.arquivos.hd ?? '')
   const [escolhidas, setEscolhidas] = useState<string[] | null>(null)
   const [picos, setPicos] = useState(false)
   const [notas, setNotas] = useState<Record<string, string>>({})
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'erro'; texto: string } | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [novaVersao, setNovaVersao] = useState('')
-  const [novoVideo, setNovoVideo] = useState(VIDEOS_CADASTRAVEIS[0])
+  const [novoVideo, setNovoVideo] = useState(VIDEOS_CADASTRAVEIS.includes(video) ? video : VIDEOS_CADASTRAVEIS[0])
+  const [aberto, setAberto] = useState(false)
   // texto da comparação quando o navegador não deixa copiar sozinho (permissão negada, página sem HTTPS)
   const [textoDiff, setTextoDiff] = useState('')
 
@@ -41,17 +46,12 @@ export function RetencaoSegundos() {
   // anotação em edição (ainda não salva) ou a salva; Object.hasOwn porque uma versão chamada "constructor" não pode achar o do objeto
   const textoDe = (v: RetencaoVersao) => (Object.hasOwn(notas, chaveDe(v)) ? notas[chaveDe(v)] : v.notas)
   const comDados = useMemo(() => (versoes ?? []).filter((v) => v.curva.pontos.length > 0), [versoes])
-  // Padrão: a versão mais recente de cada vídeo (assim a v1 da Essentials e a v3 da Live já aparecem juntas).
+  // Padrão: a versão que toca agora nesta página; sem dados dela, a mais recente deste vídeo. As outras entram por toque.
   const selecionadas = useMemo(() => {
-    const padrao: string[] = []
-    const vistos = new Set<string>()
-    for (const v of [...comDados].reverse()) {
-      if (vistos.has(v.video)) continue
-      vistos.add(v.video)
-      padrao.unshift(chaveDe(v))
-    }
-    return (escolhidas ?? padrao).filter((chave) => comDados.some((v) => chaveDe(v) === chave)).slice(0, 4)
-  }, [escolhidas, comDados])
+    const doVideo = comDados.filter((v) => v.video === video)
+    const padrao = doVideo.find((v) => v.versao === tocando) ?? doVideo.at(-1)
+    return (escolhidas ?? (padrao ? [chaveDe(padrao)] : [])).filter((chave) => comDados.some((v) => chaveDe(v) === chave)).slice(0, 4)
+  }, [escolhidas, comDados, video, tocando])
 
   // Cada linha tem uma chave simples (l0, l1...): as chaves reais têm ponto (v1.1) e o gráfico as leria como caminho.
   const linhas = useMemo(() => comDados.map((v, i) => ({ v, chave: chaveDe(v), dado: `l${i}`, cor: CORES[i % CORES.length] })), [comDados])
@@ -68,12 +68,12 @@ export function RetencaoSegundos() {
     })
   }, [linhas, selecionadas, picos])
 
-  if (query.isLoading) return <section className="surface-card p-4"><div className="skeleton h-40 w-full" /></section>
+  if (query.isLoading) return <section className="wg-card wg-4"><div className="skeleton h-40 w-full" /></section>
   if (query.error) {
     return (
-      <section className="surface-card border-red-500/30 p-4 text-sm text-red-300" role="alert">
+      <p className="wg-card wg-4 ini-aviso" role="alert">
         {(query.error as Error).message === 'SESSION_EXPIRED' ? 'Sua sessão expirou. Faça login novamente.' : (query.error as Error).message}
-      </section>
+      </p>
     )
   }
 
@@ -152,9 +152,15 @@ export function RetencaoSegundos() {
     .map(rotuloDe)
 
   return (
-    <section className="surface-card p-4" data-tour="Retenção por segundo" data-tour-text="A linha mostra, segundo a segundo, quantos % das pessoas ainda estão assistindo. Todas as versões e vídeos ficam no mesmo gráfico para comparar.">
-      <p className="section-label">Retenção por segundo</p>
-      <h3 className="section-title mt-1 mb-3">Onde exatamente as pessoas saem</h3>
+    <section className="wg-card wg-4" data-tour="Retenção por segundo" data-tour-text="A linha mostra, segundo a segundo, quantos % das pessoas ainda estão assistindo. Todas as versões e vídeos ficam no mesmo gráfico para comparar.">
+      <div className="wg-head">
+        <h2 className="wg-titulo">Onde as pessoas saem</h2>
+        {comDados.length > 0 && (
+          <label className="vd-picos">
+            <input type="checkbox" checked={picos} onChange={(e) => setPicos(e.target.checked)} /> Mostrar trechos revistos
+          </label>
+        )}
+      </div>
 
       {query.data?.precisaMigracao && (
         <p className="text-sm text-amber-300">Falta criar as tabelas video_retencao e video_versoes no banco (bloco no fim de db/schema.sql, rode no SQL Editor do Supabase).</p>
@@ -168,18 +174,15 @@ export function RetencaoSegundos() {
 
       {comDados.length > 0 && (
         <>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="vd-versoes" role="group" aria-label="Versões no gráfico">
             {linhas.map((l) => {
               const ativa = selecionadas.includes(l.chave)
               return (
-                <button key={l.chave} type="button" className={`chip-btn ${ativa ? 'seg-btn-active' : ''}`} aria-pressed={ativa} onClick={() => alternar(l.chave)}>
-                  <i className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: l.cor }} aria-hidden="true" /> {rotuloDe(l.v)} · {formatNumber(l.v.curva.base)} {l.v.curva.base === 1 ? 'pessoa' : 'pessoas'}
+                <button key={l.chave} type="button" className="pc-conta" aria-pressed={ativa} onClick={() => alternar(l.chave)}>
+                  <i className="ct-ponto" style={{ background: l.cor }} aria-hidden /> {rotuloDe(l.v)} <small>{l.v.video === video && l.v.versao === tocando ? 'tocando agora · ' : ''}{formatNumber(l.v.curva.base)} {l.v.curva.base === 1 ? 'pessoa' : 'pessoas'}</small>
                 </button>
               )
             })}
-            <label className="ml-auto flex items-center gap-2 text-xs text-zinc-400">
-              <input type="checkbox" checked={picos} onChange={(e) => setPicos(e.target.checked)} /> Mostrar picos de replay
-            </label>
           </div>
 
           <div className="mt-3" style={{ width: '100%', height: 260 }}>
@@ -195,13 +198,18 @@ export function RetencaoSegundos() {
               </LineChart>
             </ResponsiveContainer>
           </div>
-          <p className="mt-2 text-xs text-zinc-500">
-            100% = quem passou dos primeiros segundos. {picos ? 'Com os picos ligados, a linha passa de onde as pessoas voltaram o vídeo para rever.' : 'A linha só desce: cada pessoa conta uma vez.'}
+          <p className="vc-dica">
+            Desde o começo, somando todas as páginas que usam o vídeo. 100% = quem passou dos primeiros segundos. {picos ? 'Com os picos ligados, a linha passa de onde as pessoas voltaram o vídeo para rever.' : 'A linha só desce: cada pessoa conta uma vez.'}
           </p>
         </>
       )}
 
       {!query.data?.precisaMigracao && (
+        <button type="button" className="ini-link vd-mais" aria-expanded={aberto} onClick={() => setAberto(!aberto)}>
+          {aberto ? 'Fechar versões e anotações' : 'Versões, anotações e comparação'}
+        </button>
+      )}
+      {!query.data?.precisaMigracao && aberto && (
         <>
           <div className="mt-4 space-y-3">
             <p className="section-label">Versões do vídeo e o que mudou em cada uma</p>
@@ -217,7 +225,7 @@ export function RetencaoSegundos() {
                   onChange={(e) => setNotas((atual) => ({ ...atual, [chaveDe(v)]: e.target.value }))}
                   aria-label={`O que mudou na ${rotuloDe(v)}`}
                 />
-                <button type="button" className="chip-btn" disabled={ocupado || textoDe(v) === v.notas} onClick={() => salvarNotas(v)}>Salvar</button>
+                <button type="button" className="pc-conta" disabled={ocupado || textoDe(v) === v.notas} onClick={() => salvarNotas(v)}>Salvar</button>
               </div>
             ))}
           </div>
@@ -235,11 +243,11 @@ export function RetencaoSegundos() {
               onKeyDown={(e) => { if (e.key === 'Enter') void cadastrarVersao() }}
               aria-label="Nome da nova versão"
             />
-            <button type="button" className="chip-btn" disabled={ocupado || !novaVersao.trim()} onClick={cadastrarVersao}>Cadastrar versão</button>
+            <button type="button" className="pc-conta" disabled={ocupado || !novaVersao.trim()} onClick={cadastrarVersao}>Cadastrar versão</button>
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-3">
-            <button type="button" className="chip-btn" disabled={ocupado || selecionadas.length !== 2} onClick={copiarDiff}>
+            <button type="button" className="pc-conta" disabled={ocupado || selecionadas.length !== 2} onClick={copiarDiff}>
               Copiar comparação para a IA
             </button>
             <span className="text-xs text-zinc-500">{selecionadas.length === 2 ? rotuloSelecionadas.join(' → ') : 'Escolha exatamente 2 versões acima.'}</span>

@@ -144,9 +144,9 @@ test('botão de compra: altura em cima/embaixo, valor estranho e registro antigo
   assert.equal(sanitizarConfig({ arquivos: PADRAO.arquivos, cta: { ativo: true, texto: 'Comprar' }, fim: PADRAO.fim }).cta.vertical, 'baixo')
 })
 
-test('padraoDe: vídeo sem entrada (inclusive vsl) usa o PADRAO; vsl-vertical troca só os arquivos', () => {
+test('padraoDe: vídeo sem entrada usa o PADRAO; os conhecidos trocam só os arquivos', () => {
   assert.deepEqual(padraoDe('qualquer-id'), PADRAO)
-  assert.deepEqual(padraoDe('vsl'), PADRAO)
+  assert.deepEqual(padraoDe('vsl').arquivos, { hd: 'vsl-v4-720.mp4', leve: 'vsl-v4-480.mp4' })
   assert.deepEqual(padraoDe('vsl-vertical').arquivos, { hd: 'vsl-v2-720.mp4', leve: 'vsl-v2-480.mp4' })
   assert.deepEqual({ ...padraoDe('vsl-vertical'), arquivos: PADRAO.arquivos }, PADRAO)
 })
@@ -159,7 +159,7 @@ test('rota pública: sem linha salva, cada vídeo recebe os arquivos do seu padr
     const env = { DATABASE_URL: 'postgres://localhost/teste' }
     const antiga = await chamar('GET', '/api/player-config?v=vsl', env)
     assert.equal(antiga.status, 200)
-    assert.equal(antiga.corpo.arquivos.hd, 'vsl-v1-720.mp4')
+    assert.equal(antiga.corpo.arquivos.hd, 'vsl-v4-720.mp4')
     const vertical = await chamar('GET', '/api/player-config?v=vsl-vertical', env)
     assert.equal(vertical.status, 200)
     assert.equal(vertical.corpo.arquivos.hd, 'vsl-v2-720.mp4')

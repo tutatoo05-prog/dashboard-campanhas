@@ -37,6 +37,9 @@ export function hojeEmBrasilia(agora = new Date()) {
   return agora.toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
 }
 
+/** Nomes que rotuloPagina devolve. */
+export const PAGINAS_MEDIDAS = ['Essentials', 'Membros', 'Live']
+
 /** Qual página de venda gerou o evento (a Live e a Membros são variantes da mesma página). */
 export function rotuloPagina(linha) {
   const variante = texto(linha.variante).toLowerCase()
@@ -60,10 +63,10 @@ const percentual = (parte, total) => (total > 0 ? (parte / total) * 100 : 0)
 
 /**
  * @param {Array<Record<string, string>>} linhas eventos já com as colunas normalizadas (evento, data_hora, video...)
- * @param {{ video?: string, dias?: number, hoje?: string, compradores?: Set<string> }} opcoes
- *   dias = 0 significa "todo o período".
+ * @param {{ video?: string, dias?: number, pagina?: string, hoje?: string, compradores?: Set<string> }} opcoes
+ *   dias = 0 significa "todo o período"; pagina ('Essentials', 'Live', 'Membros') conta só os eventos daquela página.
  */
-export function calcularMetricasVideo(linhas, { video = 'vsl', dias = 30, hoje = hojeEmBrasilia(), compradores = new Set() } = {}) {
+export function calcularMetricasVideo(linhas, { video = 'vsl', dias = 30, pagina = '', hoje = hojeEmBrasilia(), compradores = new Set() } = {}) {
   const corte = dias > 0 ? somarDias(hoje, -(dias - 1)) : ''
   const noPeriodo = (linha) => {
     const dia = chaveDia(linha.data_hora)
@@ -73,7 +76,7 @@ export function calcularMetricasVideo(linhas, { video = 'vsl', dias = 30, hoje =
   const visitasPorPagina = new Map() // rotulo -> Set de visitantes
   const eventosVideo = []
   for (const linha of linhas) {
-    if (!noPeriodo(linha)) continue
+    if (!noPeriodo(linha) || (pagina && rotuloPagina(linha) !== pagina)) continue
     const evento = texto(linha.evento)
     if (evento === 'visita') {
       const chave = chaveVisitante(linha)
@@ -139,7 +142,7 @@ export function calcularMetricasVideo(linhas, { video = 'vsl', dias = 30, hoje =
   const visitantesTotal = new Set()
   for (const set of visitasPorPagina.values()) for (const chave of set) visitantesTotal.add(chave)
 
-  const porPagina = ['Essentials', 'Membros', 'Live'].map((rotulo) => {
+  const porPagina = PAGINAS_MEDIDAS.map((rotulo) => {
     const daPagina = lista.filter((pessoa) => pessoa.rotulo === rotulo)
     const visitantes = visitasPorPagina.get(rotulo)?.size ?? 0
     return {

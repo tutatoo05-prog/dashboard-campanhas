@@ -59,8 +59,9 @@ export interface VideoMetrics {
   }
 }
 
-export async function fetchVideoMetrics(video: string, dias: number): Promise<VideoMetrics> {
-  const params = new URLSearchParams({ video, dias: String(dias) })
+/** `pagina` conta só quem viu o vídeo naquela página (Live e Membros usam o mesmo vídeo). */
+export async function fetchVideoMetrics(video: string, dias: number, pagina: string): Promise<VideoMetrics> {
+  const params = new URLSearchParams({ video, dias: String(dias), pagina })
   const response = await fetch(`/api/videos?${params}`, {
     method: 'GET',
     credentials: 'include',
@@ -231,7 +232,7 @@ export async function fetchRetencaoDiff(a: { video: string; versao: string }, b:
   return (await readJson<{ markdown: string }>(response, 'Não foi possível montar a comparação.')).markdown
 }
 
-export async function savePaginas(trava: Record<PaginaId, number>): Promise<PaginasState> {
+export async function savePaginas(trava: Partial<Record<PaginaId, number>>): Promise<PaginasState> {
   const paginas = Object.fromEntries(Object.entries(trava).map(([pagina, travaSegundos]) => [pagina, { travaSegundos }]))
   return readPaginasResponse(
     await fetch('/api/videos/paginas', {
