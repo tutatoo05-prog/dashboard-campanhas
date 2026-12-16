@@ -81,6 +81,25 @@ export async function fetchVideoMetrics(video: string, dias: number, pagina: str
   return data as VideoMetrics
 }
 
+/** Um visitante, numa página, num dia. Sem dado pessoal: `v` só serve para não contar a mesma pessoa duas vezes. */
+export interface RegistroVideo {
+  v: number
+  pagina: string
+  dia: string
+  hora: number
+  visitou: boolean
+  origem: string
+  aparelho: string
+  sistema: string
+  abriu: string
+  videos: Record<string, { pct: number; segundos: number; fim: boolean; comprou: boolean }>
+}
+
+export async function fetchVideoDetalhes(): Promise<{ hoje: string; atualizadoEm: string; registros: RegistroVideo[] }> {
+  const response = await fetch('/api/videos/detalhes', { credentials: 'include', headers: { Accept: 'application/json' } })
+  return readJson(response, 'Não foi possível carregar o Modo avançado dos vídeos.')
+}
+
 export type FormaBotao = 'suave' | 'reto' | 'pilula'
 export type PosicaoBotao = 'centro' | 'esquerda' | 'direita'
 export type VerticalBotao = 'baixo' | 'topo'

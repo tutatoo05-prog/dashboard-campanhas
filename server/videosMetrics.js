@@ -217,3 +217,105 @@ export function calcularMetricasVideo(linhas, { video = 'vsl', dias = 30, pagina
     },
   }
 }
+
+const hostDe = (endereco) => {
+  try {
+    return new URL(endereco).host.replace(/^(www|m|l|lm)\./, '')
+  } catch {
+    return ''
+  }
+}
+const ehDe = (host, dominio) => host === dominio || host.endsWith(`.${dominio}`)
+const ehGoogle = (host) => /^google\.[a-z.]+$/.test(host)
+
+/** De onde a visita veio, em palavras. `forte` false = não diz nada de novo (direto ou navegando no próprio site). */
+export function origemDaVisita(linha) {
+  const utm = texto(linha.utm_source).toLowerCase()
+  const referrer = texto(linha.referrer)
+  const host = hostDe(referrer)
+  const forte = (nome) => ({ nome, forte: true })
+  if (utm.startsWith('teste')) return forte('Teste interno')
+  if (texto(linha.gclid)) {
+    // O mesmo anúncio aparece na busca, no YouTube e em sites de terceiros: o comportamento é bem diferente em cada um.
+    if (ehDe(host, 'youtube.com')) return forte('Google Ads · YouTube')
+    if (ehGoogle(host)) return forte('Google Ads · Pesquisa')
+    if (!host || ehDe(host, 'tuzinho.academy')) return forte('Google Ads · Sem detalhe')
+    return forte('Google Ads · Sites parceiros')
+  }
+  if (utm === 'ig' || utm === 'instagram' || ehDe(host, 'instagram.com')) return forte('Instagram')
+  if (utm === 'facebook' || utm === 'fb' || ehDe(host, 'facebook.com') || texto(linha.fbclid)) return forte('Facebook')
+  if (utm.startsWith('chatgpt') || ehDe(host, 'chatgpt.com')) return forte('ChatGPT')
+  if (utm && utm !== 'direto' && utm !== 'organico') return forte(utm)
+  if (ehDe(host, 'youtube.com')) return forte('YouTube')
+  if (ehGoogle(host) || host === 'com.google.android.googlequicksearchbox') return forte('Google (busca)')
+  if (ehDe(host, 'tuzinho.academy')) return referrer.includes('/bio') ? forte('Link da bio') : { nome: 'Site Tuzinho', forte: false }
+  if (host) return forte('Outros sites')
+  return { nome: 'Direto', forte: false }
+}
+
+function sistemaDe(linha) {
+  const ua = texto(linha.user_agent)
+  if (/iPhone|iPad|iPod/.test(ua)) return 'iPhone e iPad'
+  if (/Android/.test(ua)) return 'Android'
+  if (/Windows/.test(ua)) return 'Windows'
+  if (/Macintosh|Mac OS/.test(ua)) return 'Mac'
+  return 'Outro'
+}
+
+const ABRIU = { instagram: 'Dentro do Instagram', facebook: 'Dentro do Facebook' }
+
+/**
+ * Base do Modo avançado: uma linha por visitante, página e dia, para a tela agrupar e filtrar sozinha.
+ * Vai sem identificação: `v` é só um número de ordem; e-mail, IP e o id do visitante ficam no servidor.
+ */
+export function detalharVideos(linhas, { compradores = new Set() } = {}) {
+  const visitantes = new Map()
+  const registros = new Map()
+  const ordenadas = linhas
+    .filter((linha) => chaveDia(linha.data_hora) && chaveVisitante(linha))
+    .sort((a, b) => texto(a.data_hora).localeCompare(texto(b.data_hora)))
+
+  for (const linha of ordenadas) {
+    const evento = texto(linha.evento)
+    const deVideo = evento.startsWith('video_')
+    if (evento !== 'visita' && !deVideo) continue
+
+    // Origem, aparelho e sistema são do visitante: vale a primeira origem que diz algo (não "Direto").
+    const chave = chaveVisitante(linha)
+    const origem = origemDaVisita(linha)
+    let visitante = visitantes.get(chave)
+    if (!visitante) {
+      visitante = { v: visitantes.size, origem, aparelho: rotuloAparelho(linha), sistema: sistemaDe(linha), abriu: '' }
+      visitantes.set(chave, visitante)
+    } else if (!visitante.origem.forte && origem.forte) visitante.origem = origem
+    visitante.abriu ||= ABRIU[texto(linha.navegador_interno).toLowerCase()] ?? ''
+
+    const pagina = rotuloPagina(linha)
+    const dia = chaveDia(linha.data_hora)
+    const id = `${visitante.v}|${pagina}|${dia}`
+    let registro = registros.get(id)
+    if (!registro) {
+      registro = { visitante, pagina, dia, hora: Number(texto(linha.data_hora).slice(11, 13)) || 0, visitou: false, videos: {} }
+      registros.set(id, registro)
+    }
+    if (!deVideo) {
+      registro.visitou = true
+      continue
+    }
+    const visto = (registro.videos[texto(linha.video) || 'video'] ??= { pct: 0, segundos: 0, fim: false, comprou: false })
+    if (evento === 'video_fim') visto.fim = true
+    visto.pct = Math.max(visto.pct, numero(linha.video_pct) ?? 0)
+    visto.segundos = Math.max(visto.segundos, numero(linha.video_segundos) ?? 0)
+    const email = texto(linha.email).toLowerCase()
+    if (email && compradores.has(email)) visto.comprou = true
+  }
+
+  return [...registros.values()].map(({ visitante, ...registro }) => ({
+    ...registro,
+    v: visitante.v,
+    origem: visitante.origem.nome,
+    aparelho: visitante.aparelho,
+    sistema: visitante.sistema,
+    abriu: visitante.abriu || 'Navegador',
+  }))
+}

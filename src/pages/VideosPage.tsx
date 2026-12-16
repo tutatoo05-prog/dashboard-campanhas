@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQueries } from '@tanstack/react-query'
 import { ResumoTile } from '@/components/dashboard/ResumoTile.tsx'
 import { MiniBarras } from '@/components/dashboard/WidgetGraficos.tsx'
+import { BotaoAvancado, useAvancado } from '@/components/registros/ModoAvancado.tsx'
+import { ExplorarVideos } from '@/components/videos/ExplorarVideos.tsx'
 import { Segmentado } from '@/components/ui/Segmentado.tsx'
 import { PAGINAS_VIDEO } from '@/components/videos/paginas.ts'
 import { Carrossel } from '@/components/videos/Carrossel.tsx'
@@ -108,6 +110,8 @@ export default function VideosPage() {
   const pagina =
     PAGINAS_VIDEO.find((p) => p.id === params.get('pagina')) ?? PAGINAS_VIDEO.find((p) => p.video === params.get('video')) ?? PAGINAS_VIDEO[0]
 
+  const { aberto, abrir, fechar } = useAvancado()
+
   const consultas = useQueries({
     queries: PAGINAS_VIDEO.map((p) => ({
       queryKey: ['videos', p.id, periodo],
@@ -128,7 +132,9 @@ export default function VideosPage() {
 
       <div className="ini-controles ct-controles">
         <Segmentado rotulo="Período" opcoes={PERIODOS} valor={periodo} onChange={setPeriodo} />
+        <BotaoAvancado onClick={abrir} />
       </div>
+      {aberto && <ExplorarVideos pagina={pagina.nome} periodo={periodo} onClose={fechar} />}
 
       {erro && <p className="wg-card ini-aviso">{erro.message === 'SESSION_EXPIRED' ? 'Sua sessão expirou. Faça login novamente.' : erro.message}</p>}
       {atual.isLoading && (

@@ -1,7 +1,7 @@
 import { comCache } from './cacheCurto.js'
 import { TRACKING_SHEET_ID, loadExtraBuyers } from './hotmartEvents.js'
 import { csvToObjects, fetchSheetQueryCsv } from './sheetsCsv.js'
-import { PAGINAS_MEDIDAS, calcularMetricasVideo } from './videosMetrics.js'
+import { PAGINAS_MEDIDAS, calcularMetricasVideo, detalharVideos, hojeEmBrasilia } from './videosMetrics.js'
 import {
   MAX_TRAVA_SEGUNDOS,
   PAGINAS,
@@ -103,7 +103,10 @@ async function handlePaginasRequest(req, res, env, user) {
   }
 }
 
-/** GET /api/videos?dias=30&video=vsl — métricas de reprodução dos vídeos das páginas de venda. */
+/**
+ * GET /api/videos?dias=30&video=vsl — métricas de reprodução dos vídeos das páginas de venda.
+ * GET /api/videos/detalhes — base do Modo avançado (visitante x página x dia, sem dados pessoais).
+ */
 export async function handleVideosRequest(req, res, env, user) {
   const url = new URL(req.url, 'http://localhost')
   if (url.pathname === '/api/videos/config') return handleConfigRequest(req, res, env, user, url)
@@ -111,7 +114,8 @@ export async function handleVideosRequest(req, res, env, user) {
   if (url.pathname === '/api/videos/retencao' || url.pathname === '/api/videos/retencao/diff' || url.pathname === '/api/videos/versoes') {
     return handleRetencaoRequest(req, res, env, user, url)
   }
-  if (url.pathname !== '/api/videos') return sendJson(res, 404, { error: 'Rota não encontrada.' })
+  const detalhes = url.pathname === '/api/videos/detalhes'
+  if (!detalhes && url.pathname !== '/api/videos') return sendJson(res, 404, { error: 'Rota não encontrada.' })
   if (req.method !== 'GET') return sendJson(res, 405, { error: 'Método não permitido.' })
 
   const dias = Number(url.searchParams.get('dias') ?? 30)
@@ -124,6 +128,7 @@ export async function handleVideosRequest(req, res, env, user) {
     const { linhas, atualizadoEm } = await lerEventos()
     // Quem já comprou (e-mails): só serve para cruzar com quem se identificou; nunca vai para a tela.
     const compradores = new Set((await loadExtraBuyers(env)).map((c) => c.email).filter(Boolean))
+    if (detalhes) return sendJson(res, 200, { success: true, atualizadoEm, hoje: hojeEmBrasilia(), registros: detalharVideos(linhas, { compradores }) })
     return sendJson(res, 200, { success: true, atualizadoEm, ...calcularMetricasVideo(linhas, { video, dias, pagina, compradores }) })
   } catch (error) {
     console.error('Erro ao ler os eventos de vídeo:', error.message || error)
