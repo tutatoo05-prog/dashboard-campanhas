@@ -9,6 +9,7 @@ import { FiltroRegras } from '@/components/filtros/FiltroRegras.tsx'
 import { LeadDrawer } from '@/components/leads/LeadDrawer.tsx'
 import { CONTATO_ROTULO } from '@/components/leads/RecuperacaoDrawer.tsx'
 import { ExportCsvModal } from '@/components/registros/ExportCsvModal.tsx'
+import { ModoAvancado } from '@/components/registros/ModoAvancado.tsx'
 import { Popover, PopoverItem } from '@/components/ui/Popover.tsx'
 import { Segmentado } from '@/components/ui/Segmentado.tsx'
 import { porProjeto, rotuloProjeto, type Contato, type SituacaoPessoa } from '@/lib/contatos.ts'
@@ -50,7 +51,8 @@ function deOndeVeio({ projetos, pessoa }: Contato): string {
 
 /** Contatos › Pessoas: todo mundo que já passou por aqui, uma linha por pessoa. */
 export default function LeadsPage() {
-  const { contatos, registros, carregando, erro, parcial } = useContatos()
+  const dados = useContatos()
+  const { contatos, registros, carregando, erro, parcial } = dados
   const notasQuery = useQuery({ queryKey: ['lead-notas'], queryFn: fetchLeadNotas, retry: false })
   const notas = useMemo(() => notasPorChave(notasQuery.data ?? []), [notasQuery.data])
 
@@ -132,6 +134,7 @@ export default function LeadsPage() {
       <div className="ini-controles ct-controles">
         <Segmentado rotulo="Último contato" opcoes={PERIODOS} valor={periodo} onChange={(valor) => filtrar(() => setPeriodo(valor))} />
         <SeletorProjeto grupos={grupos} projeto={projeto} onProjeto={(valor) => filtrar(() => setProjeto(valor))} />
+        <ModoAvancado visao="pessoas" dados={dados} projeto={projeto} />
       </div>
 
       {erro && <p className="wg-card ini-aviso">{textoDoErro(erro)}</p>}

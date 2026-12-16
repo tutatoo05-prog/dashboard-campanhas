@@ -1,22 +1,18 @@
 import { useMemo, useState, type CSSProperties } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from 'recharts'
 import { Armazenamento } from '@/components/contatos/Armazenamento.tsx'
 import { ImportarHistorico } from '@/components/contatos/ImportarHistorico.tsx'
-import { PessoaDetalhe } from '@/components/contatos/PessoaDetalhe.tsx'
 import { SeletorProjeto } from '@/components/contatos/SeletorProjeto.tsx'
 import { textoDoErro, useContatos } from '@/components/contatos/useContatos.ts'
-import { visaoDoEndereco } from '@/components/registros/AtalhoModoAvancado.tsx'
-import { ExplorarRegistros, type InicioExplorar } from '@/components/registros/ExplorarRegistros.tsx'
-import { ExportCsvModal } from '@/components/registros/ExportCsvModal.tsx'
+import type { InicioExplorar } from '@/components/registros/ExplorarRegistros.tsx'
+import { BotaoAvancado, TelaAvancada, useAvancado } from '@/components/registros/ModoAvancado.tsx'
 import { Delta } from '@/components/ui/Delta.tsx'
 import { Gaveta } from '@/components/ui/Gaveta.tsx'
 import { Segmentado } from '@/components/ui/Segmentado.tsx'
 import { porProjeto, rankear, type Contato, type DimensaoRanking } from '@/lib/contatos.ts'
 import { formatDateTime, formatDecimal, formatNumber } from '@/lib/format.ts'
 import { DIAS_SEMANA, FAIXAS_HORA, noPeriodo, perfil, periodoAnterior, serieDiaria, variacao, type LeadRico, type Periodo } from '@/lib/leadsAnalytics.ts'
-import type { RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import { fetchRegistros } from '@/services/registrosService.ts'
 
 const PERIODOS: { id: Periodo; label: string }[] = [
@@ -46,12 +42,11 @@ const diaCurto = (ms: number) => new Date(ms).toLocaleDateString('pt-BR', { day:
 /** Contatos › Números: quantas pessoas entram, de onde vêm e quantas compram. */
 export default function RegistrosPage() {
   const queryClient = useQueryClient()
-  const { contatos, registros, carregando, erro, parcial } = useContatos()
+  const dados = useContatos()
+  const { contatos, registros, carregando, erro, parcial } = dados
   const [periodo, setPeriodo] = useState<Periodo>('30d')
   const [projeto, setProjeto] = useState('')
   const [dimensao, setDimensao] = useState<DimensaoRanking>('campanha')
-  const [selecionada, setSelecionada] = useState<RegistroAgrupado | null>(null)
-  const [exportar, setExportar] = useState<{ pessoas: RegistroAgrupado[]; nome: string } | null>(null)
 
   const atualizar = useMutation({ mutationFn: () => fetchRegistros(true), onSuccess: (dados) => queryClient.setQueryData(['registros'], dados) })
 
@@ -60,7 +55,6 @@ export default function RegistrosPage() {
   const gruposDoPeriodo = useMemo(() => porProjeto(doPeriodo), [doPeriodo])
   const soHotmart = useMemo(() => doPeriodo.filter((c) => !c.projetos.length).length, [doPeriodo])
   const doProjeto = useMemo(() => (projeto ? contatos.filter((c) => c.projetos.includes(projeto)) : contatos), [contatos, projeto])
-  const pessoasDoProjeto = useMemo(() => doProjeto.map((c) => c.pessoa), [doProjeto])
   const atuais = useMemo(() => noPeriodo(doProjeto, periodo), [doProjeto, periodo])
 
   const passos = useMemo(() => {
@@ -81,11 +75,11 @@ export default function RegistrosPage() {
   const retrato = useMemo(() => perfil(atuais.map((c) => c.rico).filter((rico): rico is LeadRico => rico !== null)), [atuais])
 
   // Modo avançado: tela cheia no endereço (?avancado=1), então o Voltar do navegador fecha.
-  const [params, setParams] = useSearchParams()
+  const avancado = useAvancado()
   const [inicio, setInicio] = useState<InicioExplorar | undefined>(undefined)
   function abrirAvancado(novo?: InicioExplorar) {
     setInicio(novo)
-    setParams({ avancado: '1' })
+    avancado.abrir()
   }
 
   const falhas = registros.data?.tabs.filter((tab) => tab.error) ?? []
@@ -95,9 +89,7 @@ export default function RegistrosPage() {
       <div className="ini-controles ct-controles">
         <Segmentado rotulo="Período" opcoes={PERIODOS} valor={periodo} onChange={setPeriodo} />
         <SeletorProjeto grupos={todosGrupos} projeto={projeto} onProjeto={setProjeto} />
-        <button type="button" className="pc-conta ct-avancado" onClick={() => abrirAvancado()}>
-          <i className="fa-solid fa-chart-line" aria-hidden /> Modo avançado
-        </button>
+        <BotaoAvancado onClick={() => abrirAvancado()} />
       </div>
 
       <ImportarHistorico />
@@ -256,17 +248,7 @@ export default function RegistrosPage() {
         </p>
       )}
 
-      {params.get('avancado') === '1' && !carregando && (
-        <ExplorarRegistros
-          pessoas={pessoasDoProjeto}
-          inicio={visaoDoEndereco(params.get('ver')) ?? inicio}
-          onClose={() => setParams({}, { replace: true })}
-          onOpenRecord={setSelecionada}
-          onExportarPessoas={(pessoas, nome) => setExportar({ pessoas, nome })}
-        />
-      )}
-      {exportar && <ExportCsvModal filename={exportar.nome} records={exportar.pessoas} onClose={() => setExportar(null)} />}
-      {selecionada && <PessoaDetalhe pessoa={selecionada} onClose={() => setSelecionada(null)} />}
+      {avancado.aberto && <TelaAvancada dados={dados} projeto={projeto} inicio={inicio} onClose={avancado.fechar} />}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import type { HotmartEvent, Registro } from '@/types'
 import { chaveEmail, chaveTelefone } from './contato.ts'
+import { origemDaVenda } from './leadOrigins.ts'
 
 export type CategoriaEvento = 'venda' | 'pix_boleto' | 'abandono' | 'cancelamento' | 'reembolso'
 
@@ -219,8 +220,9 @@ export function agruparRegistros(records: Registro[]): RegistroAgrupado[] {
   })
 }
 
+/** Nome da campanha para mostrar e agrupar; código de página do checkout (live...) sai com o nome claro, como em Compras. */
 export function campanhaDe(record: Pick<Registro, 'campanha'>): string {
-  return record.campanha || NO_CAMPAIGN
+  return record.campanha?.trim() ? origemDaVenda(record.campanha) : NO_CAMPAIGN
 }
 
 export function apareceTexto(record: RegistroAgrupado): string {

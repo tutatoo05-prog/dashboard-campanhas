@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import type { Purchase } from '@/types'
-import { STATUS_ROTULO, type CategoriaEvento, type Passagem, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
+import { campanhaDe, STATUS_ROTULO, type CategoriaEvento, type Passagem, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import { formatCurrency } from '@/lib/format.ts'
 import { whatsappLink } from '@/lib/buyerLeads.ts'
 import { fetchEmailsDaPessoa, reenviarBoasVindas, type EmailItem } from '@/services/acessosService.ts'
@@ -80,7 +80,7 @@ function detalhesDaPassagem(passagem: Passagem, parcela?: string): string {
     passagem.pagamento,
     passagem.situacao ? `situação: ${passagem.situacao}` : '',
   ]
-  if (!passagem.categoria) partes.push(passagem.campanha || '', passagem.canal || '')
+  if (!passagem.categoria) partes.push(passagem.campanha ? campanhaDe(passagem) : '', passagem.canal || '')
   return [...new Set(partes.filter(Boolean))].join(' · ')
 }
 
@@ -295,7 +295,7 @@ export function RegistroModal({ record, purchases, onClose, closeLabel = 'Fechar
           <p className="sale-section-title">De onde veio</p>
           <div className="sale-grid">
             <Field label="Origem">{record.canal || '—'}</Field>
-            <Field label="Campanha">{record.campanha || 'Sem campanha'}</Field>
+            <Field label="Campanha">{campanhaDe(record)}</Field>
             <Field label="Criativo">{record.criativo || '—'}</Field>
             <Field label="Primeiro contato">{formatMoment(record.primeiraEm)}</Field>
           </div>

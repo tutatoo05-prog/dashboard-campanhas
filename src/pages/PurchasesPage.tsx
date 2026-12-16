@@ -1,10 +1,10 @@
 import { useDeferredValue, useMemo, useState, type CSSProperties } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ContatoLinha } from '@/components/contatos/ContatoLinha.tsx'
 import { ResumoTile } from '@/components/dashboard/ResumoTile.tsx'
 import { MiniBarras, ReceitaGrafico } from '@/components/dashboard/WidgetGraficos.tsx'
 import { PurchaseModal } from '@/components/purchases/PurchaseModal.tsx'
+import { ModoAvancado } from '@/components/registros/ModoAvancado.tsx'
 import { Popover, PopoverItem } from '@/components/ui/Popover.tsx'
 import { Segmentado } from '@/components/ui/Segmentado.tsx'
 import { exportCsv } from '@/lib/csv.ts'
@@ -12,11 +12,9 @@ import { formatCurrency, formatNumber } from '@/lib/format.ts'
 import { diaDaVenda, periodoAnterior, somarDias, variacao, vendaValida } from '@/lib/inicio.js'
 import { dataRelativa, whatsappDe } from '@/lib/leadsAnalytics.ts'
 import { origemDaVenda } from '@/lib/leadOrigins.ts'
-import { isAdmin } from '@/lib/roles.ts'
 import { fetchLeads } from '@/services/leadService.ts'
 import { fetchPurchases } from '@/services/purchaseService.ts'
 import { fetchRecuperacao } from '@/services/recuperacaoService.ts'
-import { useAuthStore } from '@/store/authStore.ts'
 import type { Purchase } from '@/types'
 
 const POR_VEZ = 30
@@ -132,8 +130,6 @@ function Ranking({ titulo, vendas, campo, ativo, cor, onAtivo }: { titulo: strin
 
 /** Compras: quanto entrou no período, o que vendeu e quem comprou. */
 export default function PurchasesPage() {
-  const navigate = useNavigate()
-  const admin = isAdmin(useAuthStore((state) => state.user))
   const [periodo, setPeriodo] = useState<Periodo>('30d')
   const [curso, setCurso] = useState('')
   const [campanha, setCampanha] = useState('')
@@ -258,6 +254,7 @@ export default function PurchasesPage() {
             <i className="fa-solid fa-xmark" aria-hidden />
           </button>
         )}
+        <ModoAvancado visao="compras" />
       </div>
 
       {erro && <p className="wg-card ini-aviso">{erro.message === 'SESSION_EXPIRED' ? 'Sua sessão expirou. Faça login novamente.' : erro.message}</p>}
@@ -352,11 +349,6 @@ export default function PurchasesPage() {
                         ))}
                       </div>
                       <div className="pop-grupo">
-                        {admin && (
-                          <PopoverItem onClick={fazer(() => navigate('/registros?avancado=1&ver=compras'))}>
-                            <i className="fa-solid fa-chart-line" aria-hidden /> Modo avançado
-                          </PopoverItem>
-                        )}
                         <PopoverItem disabled={!lista.length} onClick={fazer(exportar)}>
                           <i className="fa-solid fa-download" aria-hidden /> Baixar planilha
                         </PopoverItem>

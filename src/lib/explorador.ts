@@ -175,7 +175,7 @@ export function recortar(
   const termo = busca.trim().toLowerCase()
   const passaBusca = (pessoa: RegistroAgrupado) =>
     !termo ||
-    [pessoa.nome, pessoa.email, pessoa.telefone, pessoa.campanha, pessoa.criativo, pessoa.canal, pessoa.aba].some((campo) =>
+    [pessoa.nome, pessoa.email, pessoa.telefone, pessoa.campanha, campanhaDe(pessoa), pessoa.criativo, pessoa.canal, pessoa.aba].some((campo) =>
       campo?.toLowerCase().includes(termo),
     )
 

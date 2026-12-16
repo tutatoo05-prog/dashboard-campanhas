@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { formatCurrency, formatNumber } from '@/lib/format.ts'
 import { exportCsv } from '@/lib/csv.ts'
-import { STATUS_ROTULO, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
+import { campanhaDe, STATUS_ROTULO, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import {
   agrupar,
   DIMENSOES,
@@ -125,7 +125,7 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord, inicio, onEx
   const [mostrarGrafico, setMostrarGrafico] = useState(true)
   const [regras, setRegras] = useState<Regra[]>(inicio?.regras ?? [])
   const [busca, setBusca] = useState('')
-  const [ordem, setOrdem] = useState<Ordem>({ coluna: 'pessoas', desc: true })
+  const [ordem, setOrdem] = useState<Ordem>({ coluna: inicio?.metrica ?? 'pessoas', desc: true })
   /** null = automático (as primeiras linhas da ordem atual). */
   const [marcadosManual, setMarcadosManual] = useState<string[] | null>(null)
   const [visiveis, setVisiveis] = useState(PAGINA)
@@ -528,7 +528,7 @@ export function ExplorarRegistros({ pessoas, onClose, onOpenRecord, inicio, onEx
                       {grupo.pessoa && (
                         <>
                           <td className="xp-col-texto" data-sensivel>{grupo.pessoa.email || grupo.pessoa.telefone || '—'}</td>
-                          <td className="xp-col-texto">{grupo.pessoa.campanha || '—'}</td>
+                          <td className="xp-col-texto">{grupo.pessoa.campanha ? campanhaDe(grupo.pessoa) : '—'}</td>
                           <td className="xp-col-texto">
                             <span className={`tl-status tl-status-${grupo.pessoa.status}`}>{STATUS_ROTULO[grupo.pessoa.status]}</span>
                           </td>

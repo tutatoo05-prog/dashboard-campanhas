@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ContatoLinha, type Selo } from '@/components/contatos/ContatoLinha.tsx'
 import { FaixaFiltros, type ItemFaixa } from '@/components/contatos/FaixaFiltros.tsx'
 import { CONTATO_ROTULO, MOTIVO_ROTULO, RecuperacaoDrawer, mensagemDeRecuperacao } from '@/components/leads/RecuperacaoDrawer.tsx'
+import { ModoAvancado } from '@/components/registros/ModoAvancado.tsx'
 import { Popover, PopoverItem } from '@/components/ui/Popover.tsx'
 import { Segmentado } from '@/components/ui/Segmentado.tsx'
 import { exportCsv } from '@/lib/csv.ts'
@@ -203,6 +204,7 @@ export default function RecuperacaoPage() {
             )
           }}
         </Popover>
+        <ModoAvancado visao="recuperar" />
       </div>
 
       {erro && <p className="wg-card ini-aviso">{erro.message === 'SESSION_EXPIRED' ? 'Sua sessão expirou. Faça login novamente.' : erro.message}</p>}

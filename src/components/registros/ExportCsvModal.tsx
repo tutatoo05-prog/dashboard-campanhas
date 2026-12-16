@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { LeadNota } from '@/types'
-import { apareceTexto, STATUS_ROTULO, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
+import { apareceTexto, campanhaDe, STATUS_ROTULO, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import { formatNumber } from '@/lib/format.ts'
 import { exportCsv } from '@/lib/csv.ts'
 import { formatDateTime as formatDate } from '@/lib/format.ts'
@@ -22,7 +22,7 @@ const COLUNAS: Coluna[] = [
   { id: 'telefone', titulo: 'Telefone', valor: (r) => r.telefone },
   { id: 'data', titulo: 'Data', valor: (r) => formatDate(r.data) },
   { id: 'canal', titulo: 'Origem', valor: (r) => r.canal },
-  { id: 'campanha', titulo: 'Campanha', valor: (r) => r.campanha },
+  { id: 'campanha', titulo: 'Campanha', valor: (r) => (r.campanha ? campanhaDe(r) : '') },
   { id: 'criativo', titulo: 'Criativo', valor: (r) => r.criativo },
   { id: 'evento', titulo: 'Evento', valor: (r) => r.evento ?? '' },
   { id: 'situacao', titulo: 'Situação', valor: (r) => r.situacao ?? '' },
