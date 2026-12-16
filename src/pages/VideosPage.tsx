@@ -5,7 +5,7 @@ import { ResumoTile } from '@/components/dashboard/ResumoTile.tsx'
 import { MiniBarras } from '@/components/dashboard/WidgetGraficos.tsx'
 import { Segmentado } from '@/components/ui/Segmentado.tsx'
 import { PAGINAS_VIDEO } from '@/components/videos/paginas.ts'
-import { PlayerControl } from '@/components/videos/PlayerControl.tsx'
+import { Carrossel } from '@/components/videos/Carrossel.tsx'
 import { RetencaoSegundos } from '@/components/videos/RetencaoSegundos.tsx'
 import { formatNumber } from '@/lib/format.ts'
 import { fetchVideoMetrics, type VideoMetrics } from '@/services/videoService.ts'
@@ -124,7 +124,7 @@ export default function VideosPage() {
 
   return (
     <div className="ct-pagina">
-      <PlayerControl pagina={pagina} numeros={numeros} onPagina={(nova) => setParams(nova.id === PAGINAS_VIDEO[0].id ? {} : { pagina: nova.id }, { replace: true })} />
+      <Carrossel pagina={pagina} numeros={numeros} onPagina={(nova) => setParams(nova.id === PAGINAS_VIDEO[0].id ? {} : { pagina: nova.id }, { replace: true })} />
 
       <div className="ini-controles ct-controles">
         <Segmentado rotulo="Período" opcoes={PERIODOS} valor={periodo} onChange={setPeriodo} />

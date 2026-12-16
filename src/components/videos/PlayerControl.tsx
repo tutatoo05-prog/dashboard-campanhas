@@ -1,5 +1,6 @@
 import { confirmar } from '@/components/ui/ConfirmDialog.tsx'
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react'
+import { createPortal } from 'react-dom'
 import { AppIcon } from '@/components/layout/AppIcon.tsx'
 import { PAGINAS_VIDEO, VSLS_PRONTAS, versaoDoArquivo, type PaginaVideo } from '@/components/videos/paginas.ts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -35,18 +36,37 @@ const PALETA = [
 
 type Painel = 'video' | 'cta' | 'fim' | 'legenda' | 'estilo' | 'ritmo' | 'comportamento' | 'trava' | 'avancado'
 
-/** Cada item vira um botão embaixo do vídeo; clicar abre as opções dele ao lado (o vídeo continua à vista). */
-const ITENS: { id: Painel; icone: string; cor: string; nome: string; titulo: string }[] = [
-  { id: 'video', icone: 'play', cor: '#e63946', nome: 'Vídeo', titulo: 'Qual vídeo toca' },
-  { id: 'cta', icone: 'cart', cor: '#2ea44f', nome: 'Compra', titulo: 'Botão de compra' },
-  { id: 'fim', icone: 'bandeira', cor: '#2a7fff', nome: 'Final', titulo: 'Tela final' },
-  { id: 'estilo', icone: 'bottle', cor: '#9b5de5', nome: 'Cores', titulo: 'Cores e estilo' },
-  { id: 'ritmo', icone: 'relogio', cor: '#ff9500', nome: 'Barra', titulo: 'Ritmo da barra de progresso' },
-  { id: 'legenda', icone: 'scroll', cor: '#2a9d8f', nome: 'Legenda', titulo: 'Legendas (botão CC)' },
-  { id: 'comportamento', icone: 'gear', cor: '#8e8e93', nome: 'Regras', titulo: 'O que a pessoa pode fazer' },
-  { id: 'trava', icone: 'ampulheta', cor: '#e9b200', nome: 'Trava', titulo: 'Trava ao abrir a página' },
-  { id: 'avancado', icone: 'tools', cor: '#8e8e93', nome: 'Avançado', titulo: 'Arquivos e código para colar' },
+interface Item {
+  id: Painel
+  icone: string
+  cor: string
+  nome: string
+  titulo: string
+}
+
+/** Opções do vídeo em grupos, como uma tela de ajustes: tocar numa linha abre só o assunto dela. */
+const GRUPOS: Item[][] = [
+  [
+    { id: 'video', icone: 'play', cor: '#e63946', nome: 'Vídeo', titulo: 'Qual vídeo toca' },
+    { id: 'trava', icone: 'ampulheta', cor: '#e9b200', nome: 'Trava ao abrir', titulo: 'Trava ao abrir' },
+    { id: 'comportamento', icone: 'gear', cor: '#8e8e93', nome: 'Regras', titulo: 'Regras' },
+  ],
+  [
+    { id: 'cta', icone: 'cart', cor: '#2ea44f', nome: 'Botão de compra', titulo: 'Botão de compra' },
+    { id: 'fim', icone: 'bandeira', cor: '#2a7fff', nome: 'Tela final', titulo: 'Tela final' },
+  ],
+  [
+    { id: 'estilo', icone: 'bottle', cor: '#9b5de5', nome: 'Cores', titulo: 'Cores e estilo' },
+    { id: 'ritmo', icone: 'relogio', cor: '#ff9500', nome: 'Barra de progresso', titulo: 'Barra de progresso' },
+    { id: 'legenda', icone: 'scroll', cor: '#2a9d8f', nome: 'Legenda', titulo: 'Legenda' },
+  ],
+  [{ id: 'avancado', icone: 'tools', cor: '#8e8e93', nome: 'Avançado', titulo: 'Avançado' }],
 ]
+const ITENS = GRUPOS.flat()
+
+const ENTRADA = { duration: 460, easing: 'cubic-bezier(0.32, 0.72, 0, 1)' }
+const SAIDA = { duration: 300, easing: 'cubic-bezier(0.4, 0, 0.2, 1)' }
+const semMovimento = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 function textoTempo(segundos: number): string {
   if (segundos <= 0) return 'sem trava'
@@ -78,6 +98,9 @@ function textoSobre(cor: string): string {
   const luz = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255
   return luz > 0.6 ? '#15110d' : '#ffffff'
 }
+
+/** Quanto da régua fica colorido (o navegador não pinta sozinho quando o desenho é nosso). */
+const preenchido = (valor: number, min: number, max: number) => ({ '--p': `${((Math.min(max, Math.max(min, valor)) - min) / (max - min || 1)) * 100}%` }) as CSSProperties
 
 function Interruptor({ ligado, onChange, titulo, dica }: { ligado: boolean; onChange: (valor: boolean) => void; titulo: string; dica?: string }) {
   return (
@@ -124,7 +147,7 @@ function Ajuste({ rotulo, unidade, min, max, passo, valor, onChange, dica }: { r
       <span className="pc-label">
         {rotulo} <b className="text-zinc-100">{String(valor).replace('.', ',')}{unidade}</b>
       </span>
-      <input type="range" className="pc-range" min={min} max={max} step={passo} value={Math.min(max, Math.max(min, valor))} aria-label={rotulo} onChange={(e) => onChange(Number(e.target.value))} />
+      <input type="range" className="pc-range" style={preenchido(valor, min, max)} min={min} max={max} step={passo} value={Math.min(max, Math.max(min, valor))} aria-label={rotulo} onChange={(e) => onChange(Number(e.target.value))} />
       {dica && <span className="block text-xs text-zinc-500">{dica}</span>}
     </label>
   )
@@ -140,13 +163,13 @@ function Cartao({ id, titulo, destaque, visivel, children }: { id: string; titul
 
 interface Props {
   pagina: PaginaVideo
-  onPagina: (pagina: PaginaVideo) => void
-  /** Números de cada página (id → texto curto), mostrados nas capas do carrossel. */
-  numeros: Record<string, string>
+  /** A capa do carrossel: o vídeo sai de cima dela ao abrir e volta para ela ao fechar. */
+  origem: RefObject<HTMLElement | null>
+  onFechar: () => void
 }
 
-/** Carrossel com o vídeo de cada página: a do centro é o player de verdade, e o que se muda embaixo aparece nele ao vivo. */
-export function PlayerControl({ pagina, onPagina, numeros }: Props) {
+/** Janela flutuante do vídeo de uma página: o player de verdade e as opções dele, que aparecem no vídeo ao vivo. */
+export function PlayerControl({ pagina, origem, onFechar }: Props) {
   const { video } = pagina
   const queryClient = useQueryClient()
   const query = useQuery({ queryKey: ['player-config', video], queryFn: () => fetchPlayerConfig(video), retry: false })
@@ -168,7 +191,43 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
   const [copied, setCopied] = useState(false)
   const [previaKey, setPreviaKey] = useState(0)
   const iframeRef = useRef<HTMLIFrameElement>(null)
-  const cartaoRef = useRef<HTMLElement>(null)
+  const janelaRef = useRef<HTMLDivElement>(null)
+  const telaRef = useRef<HTMLDivElement>(null)
+  const confirmando = useRef(false)
+  // O player só carrega depois que a janela assenta: assim a animação não engasga.
+  const [assentou, setAssentou] = useState(false)
+  const [carregado, setCarregado] = useState(false)
+  const [saindo, setSaindo] = useState(false)
+
+  /** Anima o vídeo entre a capa do carrossel e o lugar dele na janela (os dois são 16:9). */
+  const voar = useCallback(
+    (volta: boolean) => {
+      const tela = telaRef.current
+      const de = origem.current?.getBoundingClientRect()
+      if (!tela || !de || semMovimento()) return null
+      const para = tela.getBoundingClientRect()
+      const capa = { transform: `translate(${de.left - para.left}px, ${de.top - para.top}px) scale(${de.width / para.width})` }
+      const lugar = { transform: 'none' }
+      return tela.animate(volta ? [lugar, capa] : [capa, lugar], { ...(volta ? SAIDA : ENTRADA), fill: volta ? 'forwards' : 'none' })
+    },
+    [origem],
+  )
+
+  useLayoutEffect(() => {
+    const animacao = voar(false)
+    const raiz = document.documentElement
+    const barra = window.innerWidth - raiz.clientWidth
+    raiz.style.overflow = 'hidden'
+    document.body.style.paddingRight = `${barra}px`
+    janelaRef.current?.focus({ preventScroll: true })
+    const espera = window.setTimeout(() => setAssentou(true), animacao ? ENTRADA.duration : 0)
+    return () => {
+      window.clearTimeout(espera)
+      animacao?.cancel()
+      raiz.style.overflow = ''
+      document.body.style.paddingRight = ''
+    }
+  }, [voar])
 
   const enviar = useCallback((mensagem: unknown) => {
     iframeRef.current?.contentWindow?.postMessage(mensagem, PLAYER_ORIGIN)
@@ -209,22 +268,50 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
   const alterado = configMudou || travaMudou
   const maxSegundo = Math.max(60, duracao)
   const outras = PAGINAS_VIDEO.filter((p) => p.video === video && p.id !== pagina.id)
-  const indice = PAGINAS_VIDEO.findIndex((p) => p.id === pagina.id)
+  const item = ITENS.find((i) => i.id === aberto)
   const falha = (query.error ?? travas.error) as Error | null
 
-  async function irPara(proxima: PaginaVideo) {
-    if (proxima.id === pagina.id || saving) return
+  async function fechar() {
+    if (saving || saindo || confirmando.current) return
     if (alterado) {
-      const ok = await confirmar({ titulo: `Sair de ${pagina.nome} sem salvar?`, texto: 'O que você mudou neste vídeo será perdido.', confirmar: 'Sair sem salvar', cancelar: 'Continuar aqui', perigo: true })
+      confirmando.current = true
+      const ok = await confirmar({ titulo: 'Fechar sem salvar?', texto: 'O que você mudou neste vídeo será perdido.', confirmar: 'Fechar sem salvar', cancelar: 'Continuar aqui', perigo: true })
+      // o Esc que fecha a pergunta não pode fechar a janela junto
+      window.setTimeout(() => (confirmando.current = false), 0)
       if (!ok) return
     }
-    setRascunho(null)
-    setRascunhoTrava(null)
-    setMessage(null)
-    setPronto(false)
-    onPagina(proxima)
+    janelaRef.current?.scrollTo({ top: 0, behavior: 'instant' })
+    setSaindo(true)
+    const animacao = voar(true)
+    // por tempo, não pelo fim da animação: numa aba em segundo plano a animação para e a janela nunca fecharia
+    window.setTimeout(onFechar, animacao ? SAIDA.duration : 0)
   }
-  const vizinha = (passo: number) => PAGINAS_VIDEO[(indice + passo + PAGINAS_VIDEO.length) % PAGINAS_VIDEO.length]
+
+  function teclas(evento: KeyboardEvent) {
+    if (confirmando.current) return
+    if (evento.key === 'Escape') {
+      if (aberto) setAberto(null)
+      else void fechar()
+    }
+    if (evento.key === 'Tab' && janelaRef.current) {
+      const focaveis = [...janelaRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), input, textarea, iframe')].filter((el) => el.offsetParent)
+      const borda = evento.shiftKey ? focaveis[0] : focaveis.at(-1)
+      const dentro = janelaRef.current.contains(document.activeElement)
+      if (!dentro || document.activeElement === borda || (evento.shiftKey && document.activeElement === janelaRef.current)) {
+        evento.preventDefault()
+        ;(evento.shiftKey ? focaveis.at(-1) : focaveis[0])?.focus()
+      }
+    }
+  }
+  const teclasRef = useRef(teclas)
+  useEffect(() => {
+    teclasRef.current = teclas
+  })
+  useEffect(() => {
+    const ouvir = (evento: KeyboardEvent) => teclasRef.current(evento)
+    window.addEventListener('keydown', ouvir)
+    return () => window.removeEventListener('keydown', ouvir)
+  }, [])
 
   function mudar(parcial: (atual: PlayerConfig) => PlayerConfig) {
     if (!form) return
@@ -253,6 +340,7 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
         const novo: PlayerConfigState = await savePlayerConfig(video, form)
         queryClient.setQueryData(['player-config', video], novo)
         setRascunho(null)
+        setCarregado(false)
         setPreviaKey((k) => k + 1) // recarrega a prévia: só assim ela passa a tocar o arquivo salvo
       }
       if (travaMudou) {
@@ -267,12 +355,9 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
     }
   }
 
-  function abrir(id: Painel) {
-    setAberto(aberto === id ? null : id)
-    // No celular as opções abrem embaixo do vídeo: sobe até ele para os dois ficarem à vista.
-    if (aberto !== id && window.matchMedia('(max-width: 1099px)').matches) {
-      requestAnimationFrame(() => cartaoRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
-    }
+  function abrir(id: Painel | null) {
+    setAberto(id)
+    janelaRef.current?.scrollTo({ top: 0, behavior: 'instant' })
   }
 
   function resumoDo(id: Painel): string {
@@ -284,8 +369,7 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
     if (id === 'legenda') return form.legenda.ativo ? 'ligada' : 'desligada'
     if (id === 'ritmo') return form.barraFalsa.ativo ? 'com ritmo' : 'normal'
     if (id === 'comportamento') return form.permitirAvancar ? 'pode pular' : 'não pula'
-    if (id === 'estilo') return form.aparencia.corBotao.toUpperCase()
-    return 'arquivos'
+    return ''
   }
 
   async function copiar() {
@@ -298,92 +382,81 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
     }
   }
 
-  return (
-    <section ref={cartaoRef} className="wg-card vc" aria-roledescription="carrossel" aria-label="Vídeo de cada página" data-tour="Vídeo de cada página" data-tour-text="Passe para o lado para ver o vídeo de cada página. O que você mudar embaixo aparece no vídeo na hora e só vale depois de salvar.">
-      <div className={`vc-corpo ${aberto ? 'vc-corpo-aberto' : ''}`}>
-        <div className="vc-centro">
-          <div className="vc-palco">
-            {PAGINAS_VIDEO.map((p, i) => {
-              const passo = (i - indice + PAGINAS_VIDEO.length) % PAGINAS_VIDEO.length
-              const ativa = passo === 0
-              return (
-                <div key={p.id} className="vc-slide" data-pos={ativa ? 'centro' : passo === 1 ? 'depois' : 'antes'} style={{ backgroundImage: `url(${p.capa})` }}>
-                  {ativa ? (
-                    <iframe
-                      key={previaKey}
-                      ref={iframeRef}
-                      src={`${PLAYER_URL}?v=${p.video}&manual=1`}
-                      title={`Vídeo da página ${p.nome}`}
-                      allow="autoplay; fullscreen; picture-in-picture"
-                      onLoad={() => {
-                        setPronto(false)
-                        setPlayerAntigo(false)
-                      }}
-                    />
-                  ) : (
-                    <button type="button" className="vc-capa" onClick={() => void irPara(p)} aria-label={`Ver o vídeo da página ${p.nome}`}>
-                      <b>{p.nome}</b>
-                      {numeros[p.id] && <span>{numeros[p.id]}</span>}
-                    </button>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-
-          <div className="vc-legenda">
-            <button type="button" className="pc-cal" onClick={() => void irPara(vizinha(-1))} aria-label={`Página anterior: ${vizinha(-1).nome}`}>
-              <i className="fa-solid fa-chevron-left" aria-hidden />
-            </button>
-            <div className="vc-nome" aria-live="polite">
+  return createPortal(
+    <div className="vj" data-saindo={saindo}>
+      <div className="vj-fundo" onClick={() => void fechar()} />
+      <div className="vj-caixa">
+        <div className="vj-placa" aria-hidden />
+        <div ref={janelaRef} className="vj-janela" role="dialog" aria-modal="true" aria-label={`Vídeo da página ${pagina.nome}`} tabIndex={-1}>
+          <div className="vj-video">
+            <header className="vj-surge">
               <h2>{pagina.nome}</h2>
-              <p>
-                {vslEscolhida ? `${vslEscolhida.nome} · ${vslEscolhida.detalhe}` : (form?.arquivos.hd ?? 'Carregando…')}
-              </p>
-              <span className="vc-pontos" aria-hidden>
-                {PAGINAS_VIDEO.map((p) => (
-                  <i key={p.id} data-on={p.id === pagina.id} />
-                ))}
-              </span>
+              <p>{vslEscolhida ? `${vslEscolhida.nome} · ${vslEscolhida.detalhe}` : form?.arquivos.hd}</p>
+            </header>
+            <div ref={telaRef} className="vj-tela" data-assentou={assentou && !saindo} style={{ backgroundImage: `url(${pagina.capa})` }}>
+              {assentou && (
+                <iframe
+                  key={previaKey}
+                  ref={iframeRef}
+                  src={`${PLAYER_URL}?v=${video}&manual=1`}
+                  title={`Vídeo da página ${pagina.nome}`}
+                  allow="autoplay; fullscreen; picture-in-picture"
+                  data-carregado={carregado}
+                  onLoad={() => {
+                    setCarregado(true)
+                    setPronto(false)
+                    setPlayerAntigo(false)
+                  }}
+                />
+              )}
             </div>
-            <button type="button" className="pc-cal" onClick={() => void irPara(vizinha(1))} aria-label={`Próxima página: ${vizinha(1).nome}`}>
-              <i className="fa-solid fa-chevron-right" aria-hidden />
-            </button>
+            <div className="vj-notas vj-surge">
+              {outras.length > 0 && (
+                <p className="vc-dica">
+                  {pagina.nome} e {outras.map((p) => p.nome).join(' e ')} usam o mesmo vídeo: o que você mudar vale nas duas. Só a trava é de cada página.
+                </p>
+              )}
+              {falha && <p className="ini-aviso">{falha.message === 'SESSION_EXPIRED' ? 'Sua sessão expirou. Faça login novamente.' : falha.message}</p>}
+              {(estado?.precisaMigracao || travas.data?.precisaMigracao) && (
+                <p className="ini-aviso">Falta criar a tabela video_config no banco (bloco "Central de vídeos" de db/schema.sql). Até lá não dá para salvar.</p>
+              )}
+              {playerAntigo && <p className="ini-aviso">O player publicado é uma versão antiga: a prévia não acompanha as mudanças, mas salvar funciona.</p>}
+            </div>
           </div>
 
-          {outras.length > 0 && (
-            <p className="vc-nota">
-              {pagina.nome} e {outras.map((p) => p.nome).join(' e ')} usam o mesmo vídeo: o que você mudar aqui vale nas duas. Só a trava é de cada página.
-            </p>
-          )}
-          {falha && <p className="ini-aviso">{falha.message === 'SESSION_EXPIRED' ? 'Sua sessão expirou. Faça login novamente.' : falha.message}</p>}
-          {(estado?.precisaMigracao || travas.data?.precisaMigracao) && (
-            <p className="ini-aviso">Falta criar a tabela video_config no banco (bloco "Central de vídeos" de db/schema.sql). Até lá não dá para salvar.</p>
-          )}
-          {playerAntigo && <p className="ini-aviso">O player publicado é uma versão antiga: a prévia não acompanha as mudanças, mas salvar funciona.</p>}
-
-          <nav className="vc-opcoes" aria-label="O que mudar no vídeo">
-            {ITENS.map((item) => (
-              <button key={item.id} type="button" className="vc-op" style={{ '--ico': item.cor } as CSSProperties} aria-pressed={aberto === item.id} title={item.titulo} disabled={!form} onClick={() => abrir(item.id)}>
-                <AppIcon name={item.icone} cor={item.cor} size="sm" />
-                <span>
-                  <b>{item.nome}</b>
-                  <small>{resumoDo(item.id)}</small>
-                </span>
-              </button>
-            ))}
-          </nav>
-        </div>
-
-        {aberto && form && estado && (
-          <aside className="vc-painel" aria-label="Opções">
-            <div className="wg-head">
-              <h3 className="wg-titulo">{ITENS.find((item) => item.id === aberto)?.titulo}</h3>
-              <button type="button" className="pc-cal" aria-label="Fechar opções" onClick={() => setAberto(null)}>
-                <i className="fa-solid fa-xmark" aria-hidden />
-              </button>
+          <div className="vj-lado vj-surge">
+            <div className="vj-topo">
+              {item ? (
+                <button key={item.id} type="button" className="vj-voltar" onClick={() => abrir(null)} aria-label="Voltar às opções">
+                  <i className="fa-solid fa-chevron-left" aria-hidden />
+                  <b>{item.titulo}</b>
+                </button>
+              ) : (
+                <b>Opções</b>
+              )}
             </div>
-            <div className="pc-cartoes">
+
+            <div className="vj-rolagem">
+              {!item && (
+                <div className="vj-lista">
+                  {GRUPOS.map((grupo) => (
+                    <ul key={grupo[0].id}>
+                      {grupo.map((linha) => (
+                        <li key={linha.id} style={{ '--i': ITENS.indexOf(linha) } as CSSProperties}>
+                          <button type="button" disabled={!form} onClick={() => abrir(linha.id)}>
+                            <AppIcon name={linha.icone} cor={linha.cor} size="xs" />
+                            <span>{linha.nome}</span>
+                            {linha.id === 'estilo' && form ? <i className="vj-cor" style={{ background: form.aparencia.corBotao }} aria-hidden /> : <small>{resumoDo(linha.id)}</small>}
+                            <i className="fa-solid fa-chevron-right" aria-hidden />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+                </div>
+              )}
+              {item && form && estado && (
+                <div key={item.id} className="vc-painel">
               <Cartao id="pc-video" titulo="Qual vídeo toca" destaque={false} visivel={aberto === 'video'}>
                 <ul className="wg-lista vc-vsls">
                   {VSLS_PRONTAS.map((v) => (
@@ -412,6 +485,7 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
                       <input
                         type="range"
                         className="pc-range"
+                        style={preenchido(trava, 0, travas.data.maximo)}
                         min={0}
                         max={travas.data.maximo}
                         step={5}
@@ -435,7 +509,7 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
                 mudar((c) => ({ ...c, cta: { ...c.cta, ativo: v } }))
                 if (v && pronto) window.setTimeout(() => enviar({ type: 'previa-cmd', cmd: 'ver-cta' }), 60)
               }}
-              titulo="Botão de compra no vídeo"
+              titulo="Mostrar no vídeo"
               dica="Abre o mesmo fluxo de compra da página."
             />
             {form.cta.ativo && (
@@ -454,6 +528,7 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
                   <input
                     type="range"
                     className="pc-range"
+                    style={preenchido(form.cta.segundo, 0, maxSegundo)}
                     min={0}
                     max={maxSegundo}
                     step={1}
@@ -521,7 +596,7 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
                 mudar((c) => ({ ...c, fim: { ...c.fim, ativo: v } }))
                 if (v && pronto) window.setTimeout(() => enviar({ type: 'previa-cmd', cmd: 'ver-fim' }), 60)
               }}
-              titulo="Tela quando o vídeo terminar"
+              titulo="Mostrar quando o vídeo terminar"
               dica="Mensagem e botão de compra sobre o vídeo parado."
             />
             {form.fim.ativo && (
@@ -545,7 +620,7 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
             <Interruptor
               ligado={form.legenda.ativo}
               onChange={(v) => mudar((c) => ({ ...c, legenda: { ...c.legenda, ativo: v } }))}
-              titulo="Botão CC e legendas no vídeo"
+              titulo="Mostrar no vídeo"
               dica="Só aparece se o arquivo de legendas existir na pasta de vídeos do servidor."
             />
             {form.legenda.ativo && (
@@ -611,7 +686,7 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
             <Interruptor
               ligado={form.barraFalsa.ativo}
               onChange={(v) => mudar((c) => ({ ...c, barraFalsa: { ...c.barraFalsa, ativo: v } }))}
-              titulo="Barra de progresso com ritmo"
+              titulo="Usar ritmo"
               dica="A barra anda mais rápido ou mais devagar que o vídeo, para ele parecer mais curto. Só muda o desenho da barra; o vídeo e as métricas continuam reais. O relógio some enquanto estiver ligada."
             />
             {form.barraFalsa.ativo && (
@@ -690,35 +765,41 @@ export function PlayerControl({ pagina, onPagina, numeros }: Props) {
               </button>
             </div>
           </Cartao>
+                </div>
+              )}
             </div>
-          </aside>
-        )}
-      </div>
 
-      {(alterado || message) && (
-        <div className="vc-salvar" role="status">
-          <p className={message?.kind === 'erro' ? 'vc-erro' : ''}>{message?.text ?? (configMudou && outras.length ? `Mudanças não salvas. Valem em ${[pagina, ...outras].map((p) => p.nome).join(' e ')}.` : 'Mudanças não salvas.')}</p>
-          {alterado && (
-            <>
-              <button
-                type="button"
-                className="pc-conta"
-                disabled={saving}
-                onClick={() => {
-                  setRascunho(null)
-                  setRascunhoTrava(null)
-                  setMessage(null)
-                }}
-              >
-                Desfazer
-              </button>
-              <button type="button" className="btn-gold" disabled={saving || estado?.precisaMigracao} onClick={() => void salvar()}>
-                {saving ? 'Salvando…' : 'Salvar'}
-              </button>
-            </>
-          )}
+            {(alterado || message) && (
+              <div className="vj-salvar" role="status">
+                <p className={message?.kind === 'erro' ? 'vc-erro' : ''}>{message?.text ?? (configMudou && outras.length ? `Vale em ${[pagina, ...outras].map((p) => p.nome).join(' e ')}.` : 'Mudanças não salvas.')}</p>
+                {alterado && (
+                  <div>
+                    <button
+                      type="button"
+                      className="pc-conta"
+                      disabled={saving}
+                      onClick={() => {
+                        setRascunho(null)
+                        setRascunhoTrava(null)
+                        setMessage(null)
+                      }}
+                    >
+                      Desfazer
+                    </button>
+                    <button type="button" className="btn-gold" disabled={saving || estado?.precisaMigracao} onClick={() => void salvar()}>
+                      {saving ? 'Salvando…' : 'Salvar'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
-      )}
-    </section>
+        <button type="button" className="pc-cal vj-fechar vj-surge" onClick={() => void fechar()} aria-label="Fechar">
+          <i className="fa-solid fa-xmark" aria-hidden />
+        </button>
+      </div>
+    </div>,
+    document.body,
   )
 }
