@@ -11,6 +11,7 @@ import { exportCsv } from '@/lib/csv.ts'
 import { formatCurrency, formatNumber } from '@/lib/format.ts'
 import { diaDaVenda, periodoAnterior, somarDias, variacao, vendaValida } from '@/lib/inicio.js'
 import { dataRelativa, whatsappDe } from '@/lib/leadsAnalytics.ts'
+import { origemDaVenda } from '@/lib/leadOrigins.ts'
 import { isAdmin } from '@/lib/roles.ts'
 import { fetchLeads } from '@/services/leadService.ts'
 import { fetchPurchases } from '@/services/purchaseService.ts'
@@ -70,7 +71,7 @@ function paraVenda(compra: Purchase, i: number): Venda {
     valor: typeof compra.valor === 'number' ? compra.valor : 0,
     valida: vendaValida(compra),
     curso: String(compra.curso ?? '').trim() || SEM_NOME,
-    campanha: String(compra.campanha ?? '').trim() || SEM_NOME,
+    campanha: origemDaVenda(compra.campanha),
   }
 }
 
@@ -199,7 +200,7 @@ export default function PurchasesPage() {
       if (soCanceladas && valida) return false
       if (!termo) return true
       if (digitos.length >= 4 && String(compra.telefone ?? '').replace(/\D/g, '').includes(digitos)) return true
-      return [compra.nome, compra.email, c, origem].some((valor) => valor?.toLowerCase().includes(termo))
+      return [compra.nome, compra.email, c, origem, compra.campanha].some((valor) => valor?.toLowerCase().includes(termo))
     })
     const compara: Record<Ordem, (a: Venda, b: Venda) => number> = {
       recentes: (a, b) => b.ts - a.ts,
@@ -242,8 +243,8 @@ export default function PurchasesPage() {
   function exportar() {
     exportCsv(
       'compras.csv',
-      ['Nome', 'Email', 'Telefone', 'Curso', 'Campanha', 'Data', 'Valor', 'Status'],
-      lista.map(({ compra, valida }) => [compra.nome, compra.email, compra.telefone, compra.curso, compra.campanha, compra.data, compra.valor ?? '', valida ? 'Ativo' : 'Cancelado']),
+      ['Nome', 'Email', 'Telefone', 'Curso', 'Origem', 'Data', 'Valor', 'Status'],
+      lista.map(({ compra, valida, campanha: origem }) => [compra.nome, compra.email, compra.telefone, compra.curso, origem, compra.data, compra.valor ?? '', valida ? 'Ativo' : 'Cancelado']),
     )
   }
 
@@ -333,7 +334,7 @@ export default function PurchasesPage() {
             <div className="ct-topo">
               <label className="ct-busca">
                 <i className="fa-solid fa-magnifying-glass" aria-hidden />
-                <input type="search" value={busca} placeholder="Nome, e-mail, curso ou campanha" aria-label="Buscar venda" onChange={(evento) => filtrar(() => setBusca(evento.target.value))} />
+                <input type="search" value={busca} placeholder="Nome, e-mail, curso ou origem" aria-label="Buscar venda" onChange={(evento) => filtrar(() => setBusca(evento.target.value))} />
               </label>
               <Popover rotulo="Ordenar e baixar" className="pc-cal" botao={<i className="fa-solid fa-sliders" aria-hidden />}>
                 {(fechar) => {

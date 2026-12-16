@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { Lead, Purchase } from '@/types'
 import { formatCurrency } from '@/lib/format.ts'
-import { originLabel } from '@/lib/leadOrigins.ts'
+import { origemDaVenda, originLabel } from '@/lib/leadOrigins.ts'
 import { daysBetween, findBuyerLeads, findOtherPurchases, whatsappLink } from '@/lib/buyerLeads.ts'
 import { PessoaModal } from '@/components/registros/PessoaModal.tsx'
 
@@ -18,8 +18,6 @@ interface PurchaseModalProps {
   /** Texto do botão de baixo (ex.: "Voltar à lista" quando a venda foi aberta de dentro de uma lista). */
   closeLabel?: string
 }
-
-const UNIDENTIFIED = 'Sem identificação'
 
 const PAYMENT_LABELS: Record<string, string> = {
   PIX: 'Pix',
@@ -98,7 +96,7 @@ export function PurchaseModal({
   const others = findOtherPurchases(purchase, purchases)
   const firstLead = buyerLeads[0]
   const daysFromFirstLead = daysBetween(firstLead?.created_at, purchase.createdAt)
-  const campaign = String(purchase.campanha ?? '').trim() || UNIDENTIFIED
+  const campaign = origemDaVenda(purchase.campanha)
 
   useEffect(() => {
     closeRef.current?.focus()
