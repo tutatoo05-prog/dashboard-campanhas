@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHero } from '@/components/flash/PageHero.tsx'
 import { useQuery } from '@tanstack/react-query'
@@ -13,9 +13,9 @@ import { defaultCustomRange, resolveExplicitRange } from '@/lib/period.ts'
 import { aggregateDailySeries } from '@/lib/dailySeries.ts'
 import { GraficoWidget } from '@/components/dashboard/GraficoWidget.tsx'
 import { AppIcon } from '@/components/layout/AppIcon.tsx'
-import { Delta } from '@/components/ui/Delta.tsx'
 import { Gaveta } from '@/components/ui/Gaveta.tsx'
 import { SeletorConta, SeletorPeriodo } from '@/components/dashboard/PainelControles.tsx'
+import { ResumoTile } from '@/components/dashboard/ResumoTile.tsx'
 import { GastoVolta, MiniBarras, ReceitaGrafico } from '@/components/dashboard/WidgetGraficos.tsx'
 import { CampaignDetail } from '@/components/campaign/CampaignDrawer.tsx'
 import { CampaignSalesModal, type CampaignSalesRow } from '@/components/dashboard/CampaignSalesModal.tsx'
@@ -164,50 +164,6 @@ function SortHeader({
 }
 
 const TOP_ROWS = 5
-
-interface TileProps {
-  label: string
-  icon: string
-  cor: string
-  value: string
-  sub?: string
-  delta: number | null
-  higherIsBetter?: boolean | null
-  /** Desenho no pé do cartão (barras do período). */
-  grafico?: ReactNode
-  className?: string
-  to?: string
-  loading?: boolean
-  hint: string
-}
-
-/** Cartão grande do resumo: rótulo, número, variação e, quando dá, para onde ir ver mais. */
-function ResumoTile({ label, icon, cor, value, sub, delta, higherIsBetter, grafico, className = '', to, loading, hint }: TileProps) {
-  const body = (
-    <>
-      <span className="ini-tile-head">
-        <AppIcon name={icon} cor={cor} size="sm" />
-        <span className="ini-tile-label">{label}</span>
-        {to && <i className="fa-solid fa-chevron-right ini-tile-go" aria-hidden />}
-      </span>
-      {loading ? <span className="skeleton ini-tile-skel" /> : <span className="ini-tile-value">{value}</span>}
-      <span className="ini-tile-foot">
-        {!loading && <Delta value={delta} higherIsBetter={higherIsBetter} />}
-        {sub && <span className="ini-tile-sub">{sub}</span>}
-      </span>
-      {!loading && grafico}
-    </>
-  )
-  return to ? (
-    <Link to={to} className={`ini-tile ${className}`} style={{ '--ico': cor } as CSSProperties} title={hint} aria-label={`${label}: ${value}. ${hint}`}>
-      {body}
-    </Link>
-  ) : (
-    <div className={`ini-tile ${className}`} style={{ '--ico': cor } as CSSProperties} title={hint}>
-      {body}
-    </div>
-  )
-}
 
 interface Pendencia {
   id: string

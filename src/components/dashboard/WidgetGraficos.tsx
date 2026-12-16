@@ -33,8 +33,11 @@ export function GastoVolta({ gasto, volta }: { gasto: number; volta: number }) {
   )
 }
 
-/** Receita dia a dia, dentro do widget grande. */
-export function ReceitaGrafico({ data }: { data: { date: string; receita: number }[] }) {
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+/** Receita dentro do widget grande: dia a dia ou, com porMes, um ponto por mês (date = dia 1º). */
+export function ReceitaGrafico({ data, porMes = false }: { data: { date: string; receita: number }[]; porMes?: boolean }) {
+  const mes = (dia: string) => `${MESES[Number(dia.slice(5, 7)) - 1]}/${dia.slice(2, 4)}`
   return (
     <div className="rec-grafico">
       <ResponsiveContainer>
@@ -47,7 +50,7 @@ export function ReceitaGrafico({ data }: { data: { date: string; receita: number
           </defs>
           <XAxis
             dataKey="date"
-            tickFormatter={(dia: string) => formatDateBr(dia).slice(0, 5)}
+            tickFormatter={(dia: string) => (porMes ? mes(dia) : formatDateBr(dia).slice(0, 5))}
             tick={{ fill: 'var(--muted)', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
@@ -56,7 +59,7 @@ export function ReceitaGrafico({ data }: { data: { date: string; receita: number
           />
           <Tooltip
             contentStyle={{ background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 10, color: 'var(--ink)', fontSize: 12 }}
-            labelFormatter={(dia) => formatDateBr(String(dia))}
+            labelFormatter={(dia) => (porMes ? mes(String(dia)) : formatDateBr(String(dia)))}
             formatter={(valor) => [formatCurrency(Number(valor)), 'Receita']}
           />
           <Area type="monotone" dataKey="receita" stroke="#30b457" strokeWidth={2.5} fill="url(#rec-fill)" />

@@ -143,3 +143,12 @@ button.ct-tipo:hover { background: var(--fill); }
   .ct-nome { flex-wrap: wrap; gap: 2px 8px; }
   .ct-nome b { max-width: 100%; }
 }
+
+/* ───── Compras: cartão e linha que também são filtros ───── */
+.ini-tile-btn { text-align: left; cursor: pointer; }
+.ini-tile-btn:hover { transform: translateY(-2px); box-shadow: var(--elev-2); }
+.ini-tile-btn[aria-pressed='true'] { background: color-mix(in srgb, var(--ico) 12%, var(--card)); box-shadow: inset 0 0 0 1.5px var(--ico); }
+.cp-ranking button { padding-inline: 8px; }
+.cp-ranking button[aria-pressed='true'] { background: var(--sel); }
+.cp-ranking .wg-barra { background: var(--cor); }
+.cp-ranking .wg-nome small { margin-left: 6px; font-size: 0.78rem; }

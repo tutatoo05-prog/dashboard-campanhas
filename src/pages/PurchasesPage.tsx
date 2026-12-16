@@ -1,443 +1,425 @@
-import { useMemo, useState } from 'react'
-import { PageHero } from '@/components/flash/PageHero.tsx'
+import { useDeferredValue, useMemo, useState, type CSSProperties } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchPurchases } from '@/services/purchaseService.ts'
-import { fetchLeads } from '@/services/leadService.ts'
+import { ContatoLinha } from '@/components/contatos/ContatoLinha.tsx'
+import { ResumoTile } from '@/components/dashboard/ResumoTile.tsx'
+import { MiniBarras, ReceitaGrafico } from '@/components/dashboard/WidgetGraficos.tsx'
 import { PurchaseModal } from '@/components/purchases/PurchaseModal.tsx'
-import { SalesRhythm } from '@/components/purchases/SalesRhythm.tsx'
-import { GroupSalesModal, type GroupKind } from '@/components/purchases/GroupSalesModal.tsx'
-import { HotmartEventsPanel } from '@/components/purchases/HotmartEventsPanel.tsx'
-import { formatCurrency, formatNumber } from '@/lib/format.ts'
+import { Popover, PopoverItem } from '@/components/ui/Popover.tsx'
+import { Segmentado } from '@/components/ui/Segmentado.tsx'
 import { exportCsv } from '@/lib/csv.ts'
+import { formatCurrency, formatNumber } from '@/lib/format.ts'
+import { diaDaVenda, periodoAnterior, somarDias, variacao, vendaValida } from '@/lib/inicio.js'
+import { dataRelativa, whatsappDe } from '@/lib/leadsAnalytics.ts'
+import { isAdmin } from '@/lib/roles.ts'
+import { fetchLeads } from '@/services/leadService.ts'
+import { fetchPurchases } from '@/services/purchaseService.ts'
+import { fetchRecuperacao } from '@/services/recuperacaoService.ts'
+import { useAuthStore } from '@/store/authStore.ts'
 import type { Purchase } from '@/types'
-import { Typewriter } from '@/components/mascot/Typewriter.tsx'
-import { FilterToggle } from '@/components/layout/FilterToggle.tsx'
-import { AtalhoModoAvancado } from '@/components/registros/AtalhoModoAvancado.tsx'
 
-interface GroupRow {
-  key: string
-  count: number
-  revenue: number
-  revenueCount: number
+const POR_VEZ = 30
+const NO_RANKING = 5
+const SEM_NOME = 'Sem identificação'
+
+type Periodo = 'hoje' | '7d' | '30d' | 'tudo'
+type Ordem = 'recentes' | 'valor' | 'nome'
+type Campo = 'curso' | 'campanha'
+
+const PERIODOS: { id: Periodo; label: string }[] = [
+  { id: 'hoje', label: 'Hoje' },
+  { id: '7d', label: '7 dias' },
+  { id: '30d', label: '30 dias' },
+  { id: 'tudo', label: 'Tudo' },
+]
+const DIAS: Record<Exclude<Periodo, 'tudo'>, number> = { hoje: 1, '7d': 7, '30d': 30 }
+
+const ORDENS: { id: Ordem; rotulo: string }[] = [
+  { id: 'recentes', rotulo: 'Mais recentes' },
+  { id: 'valor', rotulo: 'Maior valor' },
+  { id: 'nome', rotulo: 'Nome, de A a Z' },
+]
+
+/** A venda com o que a tela usa o tempo todo já calculado uma vez só. */
+interface Venda {
+  id: string
+  compra: Purchase
+  /** AAAA-MM-DD; '' quando a venda não tem data. */
+  dia: string
+  ts: number
+  valor: number
+  valida: boolean
+  curso: string
+  campanha: string
 }
 
-const UNIDENTIFIED = 'Sem identificação'
-
-/** Valor da campanha/curso de uma venda; vazio vira "Sem identificação" (igual nas listas e no modal). */
-function groupKey(purchase: Purchase, field: 'campanha' | 'curso'): string {
-  return String(purchase[field] ?? '').trim() || UNIDENTIFIED
+/** Dia da venda; as antigas, sem o momento exato, têm só a data digitada (dd/mm/aaaa). */
+function diaDe(compra: Purchase): string {
+  const digitada = compra.createdAt ? null : String(compra.data ?? '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/)
+  return digitada ? `${digitada[3]}-${digitada[2].padStart(2, '0')}-${digitada[1].padStart(2, '0')}` : diaDaVenda(compra)
 }
 
-function groupBy(purchases: Purchase[], field: 'campanha' | 'curso'): GroupRow[] {
-  const map = new Map<string, GroupRow>()
+function paraVenda(compra: Purchase, i: number): Venda {
+  const dia = diaDe(compra)
+  const ts = new Date(compra.createdAt ?? (dia ? `${dia}T12:00:00` : '')).getTime()
+  return {
+    id: compra.id || `${compra.email}-${i}`,
+    compra,
+    dia,
+    ts: Number.isFinite(ts) ? ts : 0,
+    valor: typeof compra.valor === 'number' ? compra.valor : 0,
+    valida: vendaValida(compra),
+    curso: String(compra.curso ?? '').trim() || SEM_NOME,
+    campanha: String(compra.campanha ?? '').trim() || SEM_NOME,
+  }
+}
 
-  for (const purchase of purchases) {
-    const key = groupKey(purchase, field)
-    const row = map.get(key) ?? { key, count: 0, revenue: 0, revenueCount: 0 }
-    row.count += 1
-    if (typeof purchase.valor === 'number') {
-      row.revenue += purchase.valor
-      row.revenueCount += 1
+const somar = (vendas: Venda[]) => vendas.reduce((total, venda) => total + venda.valor, 0)
+
+function hojeLocal(): string {
+  return diaDaVenda({ createdAt: new Date().toISOString() })
+}
+
+/** Quem mais vende (cursos ou campanhas). Tocar numa linha filtra a tela por ela; tocar de novo desfaz. */
+function Ranking({ titulo, vendas, campo, ativo, cor, onAtivo }: { titulo: string; vendas: Venda[]; campo: Campo; ativo: string; cor: string; onAtivo: (nome: string) => void }) {
+  const [todas, setTodas] = useState(false)
+  const linhas = useMemo(() => {
+    const grupos = new Map<string, { nome: string; total: number; receita: number }>()
+    for (const venda of vendas) {
+      const linha = grupos.get(venda[campo]) ?? { nome: venda[campo], total: 0, receita: 0 }
+      linha.total += 1
+      linha.receita += venda.valor
+      grupos.set(linha.nome, linha)
     }
-    map.set(key, row)
-  }
-
-  return [...map.values()].sort((a, b) => b.count - a.count)
-}
-
-type StatusFilter = 'todos' | 'ativo' | 'cancelado'
-
-interface GroupListProps {
-  rows: GroupRow[]
-  onOpen: (key: string) => void
-}
-
-/** Lista de campanhas/cursos; clicar numa linha abre, em janela, as vendas daquele grupo. */
-function GroupList({ rows, onOpen }: GroupListProps) {
-  if (!rows.length) {
-    return <p className="py-6 text-center text-sm text-zinc-600">Nenhuma venda ainda.</p>
-  }
+    return [...grupos.values()].sort((a, b) => b.receita - a.receita || b.total - a.total)
+  }, [vendas, campo])
+  const maior = Math.max(1, ...linhas.map((linha) => linha.receita))
 
   return (
-    <div className="space-y-2">
-      {rows.map((row) => (
-        <button
-          key={row.key}
-          type="button"
-          onClick={() => onOpen(row.key)}
-          title={`Ver as vendas de "${row.key}"`}
-          className="flex w-full cursor-pointer items-center justify-between rounded-lg border border-zinc-800/60 bg-zinc-950/40 px-3 py-2 text-left transition-colors hover:border-amber-400/60 hover:bg-amber-400/5"
-        >
-          <span className="truncate text-sm text-zinc-300">{row.key}</span>
-          <span className="flex shrink-0 items-center gap-3 text-xs text-zinc-500">
-            <span>{formatNumber(row.count)} vendas</span>
-            {row.revenueCount > 0 && <span className="text-amber-200">{formatCurrency(row.revenue)}</span>}
-            <i className="fa-solid fa-chevron-right text-zinc-600" aria-hidden="true" />
-          </span>
-        </button>
-      ))}
-    </div>
+    <section className="wg-card wg-2" aria-label={titulo}>
+      <div className="wg-head">
+        <h3 className="wg-titulo">{titulo}</h3>
+        {linhas.length > NO_RANKING && (
+          <button type="button" className="ini-link" aria-expanded={todas} onClick={() => setTodas(!todas)}>
+            {todas ? 'Ver menos' : 'Ver todas'}
+          </button>
+        )}
+      </div>
+      {linhas.length ? (
+        <ul className="wg-lista cp-ranking" style={{ '--cor': cor } as CSSProperties}>
+          {linhas.slice(0, todas ? undefined : NO_RANKING).map((linha) => (
+            <li key={linha.nome}>
+              <button type="button" aria-pressed={ativo === linha.nome} title={linha.nome} onClick={() => onAtivo(ativo === linha.nome ? '' : linha.nome)}>
+                <span className="wg-nome">
+                  {linha.nome}
+                  <small>
+                    {formatNumber(linha.total)} {linha.total === 1 ? 'venda' : 'vendas'}
+                  </small>
+                  <i className="wg-barra" data-sensivel style={{ width: `${(linha.receita / maior) * 100}%` }} aria-hidden />
+                </span>
+                <b data-sensivel>{linha.receita ? formatCurrency(linha.receita) : '—'}</b>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="wg-vazio">Nenhuma venda neste período.</p>
+      )}
+    </section>
   )
 }
 
-function timeOf(purchase: Purchase): number {
-  const time = purchase.createdAt ? new Date(purchase.createdAt).getTime() : NaN
-  return Number.isFinite(time) ? time : 0
-}
-
-/** "há 5 min", "há 3 h", "há 2 dias" a partir do momento em que a venda entrou. */
-function timeAgo(iso?: string): string {
-  const time = iso ? new Date(iso).getTime() : NaN
-  if (!Number.isFinite(time)) return '—'
-  const minutes = Math.max(0, Math.round((Date.now() - time) / 60_000))
-  if (minutes < 1) return 'agora mesmo'
-  if (minutes < 60) return `há ${minutes} min`
-  const hours = Math.round(minutes / 60)
-  if (hours < 24) return `há ${hours} h`
-  const days = Math.round(hours / 24)
-  return `há ${days} ${days === 1 ? 'dia' : 'dias'}`
-}
-
-function isCanceled(purchase: Purchase): boolean {
-  return purchase.status === 'cancelado'
-}
-
+/** Compras: quanto entrou no período, o que vendeu e quem comprou. */
 export default function PurchasesPage() {
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos')
-  const [selected, setSelected] = useState<Purchase | null>(null)
-  // Janela com as vendas de uma campanha ou de um curso (abre ao clicar nas listas "Vendas por ...").
-  const [group, setGroup] = useState<{ kind: GroupKind; key: string } | null>(null)
+  const navigate = useNavigate()
+  const admin = isAdmin(useAuthStore((state) => state.user))
+  const [periodo, setPeriodo] = useState<Periodo>('30d')
+  const [curso, setCurso] = useState('')
+  const [campanha, setCampanha] = useState('')
+  const [soCanceladas, setSoCanceladas] = useState(false)
+  const [busca, setBusca] = useState('')
+  const termo = useDeferredValue(busca.trim().toLowerCase())
+  const [ordem, setOrdem] = useState<Ordem>('recentes')
+  const [visiveis, setVisiveis] = useState(POR_VEZ)
+  const [aberta, setAberta] = useState<Purchase | null>(null)
 
-  const purchasesQuery = useQuery({
-    queryKey: ['purchases'],
-    queryFn: fetchPurchases,
-    retry: false,
-  })
+  const comprasQuery = useQuery({ queryKey: ['purchases'], queryFn: fetchPurchases, retry: false })
+  const recuperacaoQuery = useQuery({ queryKey: ['recuperacao'], queryFn: () => fetchRecuperacao(), retry: false })
+  // Os cadastros do site só são buscados quando alguém abre uma venda (a janela mostra de onde a pessoa veio).
+  const leadsQuery = useQuery({ queryKey: ['leads'], queryFn: fetchLeads, enabled: Boolean(aberta), retry: false })
 
-  // Os cadastros do site só são buscados quando alguém abre uma venda (o modal mostra de onde a pessoa veio).
-  const leadsQuery = useQuery({
-    queryKey: ['leads'],
-    queryFn: fetchLeads,
-    enabled: Boolean(selected),
-    retry: false,
-  })
+  const carregando = comprasQuery.isLoading
+  const erro = comprasQuery.error as Error | null
+  const vendas = useMemo(() => (comprasQuery.data ?? []).map(paraVenda), [comprasQuery.data])
 
-  const purchases = purchasesQuery.data ?? []
-  const canceledCount = purchases.filter(isCanceled).length
+  const recorte = useMemo(() => {
+    const hoje = hojeLocal()
+    const desde = periodo === 'tudo' ? '' : somarDias(hoje, 1 - DIAS[periodo])
+    const antes = desde ? periodoAnterior(desde, hoje) : null
+    const doPeriodo = vendas.filter((v) => !desde || (v.dia >= desde && v.dia <= hoje))
+    const passa = (v: Venda) => (!curso || v.curso === curso) && (!campanha || v.campanha === campanha)
+    const escolhidas = doPeriodo.filter(passa)
+    const validas = escolhidas.filter((v) => v.valida)
 
-  const byStatus = useMemo(() => {
-    if (statusFilter === 'todos') return purchases
-    return purchases.filter((purchase) =>
-      statusFilter === 'cancelado' ? isCanceled(purchase) : !isCanceled(purchase),
+    // Um dia só não forma curva: aí o gráfico mostra os 7 dias que terminam nele. Em "Tudo", um ponto por mês.
+    const pontos = new Map<string, { receita: number; vendas: number }>()
+    const doGrafico = periodo === 'hoje' ? vendas.filter((v) => v.valida && passa(v)) : validas
+    if (periodo === 'tudo') {
+      const primeiro = doGrafico.reduce((menor, v) => (v.dia && v.dia < menor ? v.dia : menor), hoje)
+      for (let mes = `${primeiro.slice(0, 7)}-01`; mes <= hoje; mes = `${somarDias(mes, 32).slice(0, 7)}-01`) pontos.set(mes, { receita: 0, vendas: 0 })
+    } else {
+      for (let dia = periodo === 'hoje' ? somarDias(hoje, -6) : desde; dia <= hoje; dia = somarDias(dia, 1)) pontos.set(dia, { receita: 0, vendas: 0 })
+    }
+    for (const v of doGrafico) {
+      const ponto = pontos.get(periodo === 'tudo' ? `${v.dia.slice(0, 7)}-01` : v.dia)
+      if (!ponto) continue
+      ponto.receita += v.valor
+      ponto.vendas += 1
+    }
+
+    const comValor = validas.filter((v) => v.valor > 0).length
+    return {
+      escolhidas,
+      validas,
+      anteriores: antes ? vendas.filter((v) => v.valida && passa(v) && v.dia >= antes.since && v.dia <= antes.until) : null,
+      // Cada ranking ignora o próprio filtro, para dar para trocar de um nome para outro.
+      porCurso: doPeriodo.filter((v) => v.valida && (!campanha || v.campanha === campanha)),
+      porCampanha: doPeriodo.filter((v) => v.valida && (!curso || v.curso === curso)),
+      receita: somar(validas),
+      ticket: comValor ? somar(validas) / comValor : null,
+      semValor: validas.length - comValor,
+      canceladas: escolhidas.length - validas.length,
+      serie: [...pontos].map(([date, ponto]) => ({ date, ...ponto })),
+    }
+  }, [vendas, periodo, curso, campanha])
+
+  const lista = useMemo(() => {
+    const digitos = termo.replace(/\D/g, '')
+    const filtradas = recorte.escolhidas.filter(({ compra, valida, curso: c, campanha: origem }) => {
+      if (soCanceladas && valida) return false
+      if (!termo) return true
+      if (digitos.length >= 4 && String(compra.telefone ?? '').replace(/\D/g, '').includes(digitos)) return true
+      return [compra.nome, compra.email, c, origem].some((valor) => valor?.toLowerCase().includes(termo))
+    })
+    const compara: Record<Ordem, (a: Venda, b: Venda) => number> = {
+      recentes: (a, b) => b.ts - a.ts,
+      valor: (a, b) => b.valor - a.valor || b.ts - a.ts,
+      nome: (a, b) => (a.compra.nome || 'zzz').localeCompare(b.compra.nome || 'zzz', 'pt-BR'),
+    }
+    return filtradas.sort(compara[ordem])
+  }, [recorte, soCanceladas, termo, ordem])
+
+  const motivos = recuperacaoQuery.data?.resumo.porMotivo
+  const quase = motivos ? motivos.pix_boleto.abertos + motivos.abandono.abertos : null
+  const anterior = recorte.anteriores
+  const receitaAntes = anterior ? somar(anterior) : null
+  const comValorAntes = anterior?.filter((v) => v.valor > 0).length ?? 0
+  const filtrando = Boolean(curso || campanha || soCanceladas || termo)
+
+  // As canceladas aparecem na lista, mas não contam nos cartões: a frase diz quantas são, para os números baterem.
+  const canceladasNaLista = lista.filter((v) => !v.valida).length
+  const textoCanceladas = `${formatNumber(canceladasNaLista)} ${canceladasNaLista === 1 ? 'cancelada' : 'canceladas'}`
+  const aprovadas = lista.length - canceladasNaLista
+  const resumoDaLista = soCanceladas
+    ? textoCanceladas
+    : `${formatNumber(aprovadas)} ${aprovadas === 1 ? 'venda' : 'vendas'}${canceladasNaLista ? ` e ${textoCanceladas}` : ''}`
+
+  /** Todo filtro volta a lista para o começo. */
+  function filtrar(mudanca: () => void) {
+    mudanca()
+    setVisiveis(POR_VEZ)
+  }
+
+  function limpar() {
+    filtrar(() => {
+      setCurso('')
+      setCampanha('')
+      setSoCanceladas(false)
+      setBusca('')
+    })
+  }
+
+  function exportar() {
+    exportCsv(
+      'compras.csv',
+      ['Nome', 'Email', 'Telefone', 'Curso', 'Campanha', 'Data', 'Valor', 'Status'],
+      lista.map(({ compra, valida }) => [compra.nome, compra.email, compra.telefone, compra.curso, compra.campanha, compra.data, compra.valor ?? '', valida ? 'Ativo' : 'Cancelado']),
     )
-  }, [purchases, statusFilter])
-
-  const filtered = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    if (!term) return byStatus
-    return byStatus.filter((purchase) =>
-      [purchase.nome, purchase.email, purchase.curso, purchase.campanha]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(term)),
-    )
-  }, [byStatus, search])
-
-  const filteredRevenue = filtered.reduce(
-    (sum, purchase) => sum + (typeof purchase.valor === 'number' ? purchase.valor : 0),
-    0,
-  )
-
-  const totalRevenue = purchases.reduce(
-    (sum, purchase) => sum + (typeof purchase.valor === 'number' ? purchase.valor : 0),
-    0,
-  )
-  const withValue = purchases.filter((purchase) => typeof purchase.valor === 'number')
-  const avgTicket = withValue.length ? totalRevenue / withValue.length : 0
-
-  const latestSales = useMemo(
-    () => [...purchases].sort((a, b) => timeOf(b) - timeOf(a)).slice(0, 3),
-    [purchases],
-  )
-
-  const byCampaign = useMemo(() => groupBy(purchases, 'campanha'), [purchases])
-  const byCourse = useMemo(() => groupBy(purchases, 'curso'), [purchases])
-
-  const error = purchasesQuery.error as Error | undefined
+  }
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <PageHero>
-        <p className="section-label">Leads &amp; vendas</p>
-        <Typewriter as="h2" className="section-title mt-1" text="Compras" />
-        <p className="mt-2 max-w-2xl text-sm text-zinc-500">
-          Todas as vendas registradas, separadas por curso e por campanha de origem — a base
-          real de quem virou aluno, não só quem clicou no anúncio.
-        </p>
-        <div className="lv-hero-controls">
-          <AtalhoModoAvancado visao="compras" />
-        </div>
-      </PageHero>
+    <div className="ct-pagina">
+      <div className="ini-controles ct-controles">
+        <Segmentado rotulo="Período das vendas" opcoes={PERIODOS} valor={periodo} onChange={(valor) => filtrar(() => setPeriodo(valor))} />
+        {(curso || campanha) && (
+          <button type="button" className="pc-conta pc-cal-on" title="Tirar o filtro" onClick={() => filtrar(() => (setCurso(''), setCampanha('')))}>
+            <span className="pc-conta-nome">{[curso, campanha].filter(Boolean).join(' · ')}</span>
+            <i className="fa-solid fa-xmark" aria-hidden />
+          </button>
+        )}
+      </div>
 
-      {error && (
-        <section className="surface-card border-red-500/30 p-4 text-sm text-red-300">
-          {error.message === 'SESSION_EXPIRED'
-            ? 'Sua sessão expirou. Faça login novamente.'
-            : error.message || 'Não foi possível carregar as compras.'}
-        </section>
-      )}
+      {erro && <p className="wg-card ini-aviso">{erro.message === 'SESSION_EXPIRED' ? 'Sua sessão expirou. Faça login novamente.' : erro.message}</p>}
 
-      {purchasesQuery.isLoading && !error && (
-        <section className="surface-card p-8 text-center text-sm text-zinc-500">
-          Carregando compras...
-        </section>
-      )}
-
-      {!purchasesQuery.isLoading && !error && (
+      {!erro && (
         <>
-          <section className="kpi-scroll">
-            <div className="kpi-card">
-              <p className="section-label">Total de vendas</p>
-              <p className="mt-0.5 text-lg font-semibold text-zinc-50">
-                {formatNumber(purchases.length)}
-              </p>
-            </div>
-            <div className="kpi-card">
-              <p className="section-label">Receita registrada</p>
-              <p className="mt-0.5 text-lg font-semibold text-zinc-50">
-                {withValue.length ? formatCurrency(totalRevenue) : '—'}
-              </p>
-            </div>
-            <div className="kpi-card">
-              <p className="section-label">Ticket médio</p>
-              <p className="mt-0.5 text-lg font-semibold text-zinc-50">
-                {withValue.length ? formatCurrency(avgTicket) : '—'}
-              </p>
-            </div>
-            <div className="kpi-card">
-              <p className="section-label">Vendas sem valor</p>
-              <p className="mt-0.5 text-lg font-semibold text-zinc-50">
-                {formatNumber(purchases.length - withValue.length)}
-              </p>
-            </div>
-            <div className="kpi-card">
-              <p className="section-label">Assinaturas canceladas</p>
-              <p className="mt-0.5 text-lg font-semibold text-zinc-50">
-                {formatNumber(canceledCount)}
-              </p>
-            </div>
+          <section className="ini-resumo" aria-label="Resumo das vendas">
+            <ResumoTile
+              label="Receita"
+              icon="saco"
+              cor="#2ea44f"
+              className="ini-tile-g"
+              value={formatCurrency(recorte.receita)}
+              sub={periodo === 'tudo' ? 'desde o começo' : undefined}
+              delta={variacao(recorte.receita, receitaAntes)}
+              grafico={recorte.serie.length > 1 ? <ReceitaGrafico data={recorte.serie} porMes={periodo === 'tudo'} /> : undefined}
+              loading={carregando}
+              hint="Vendas aprovadas no período, sem as canceladas."
+            />
+            <ResumoTile
+              label="Vendas"
+              icon="cart"
+              cor="#2a7fff"
+              value={formatNumber(recorte.validas.length)}
+              delta={variacao(recorte.validas.length, anterior ? anterior.length : null)}
+              grafico={<MiniBarras valores={recorte.serie.map((ponto) => ponto.vendas)} cor="#2a7fff" />}
+              loading={carregando}
+              hint="Quantas vendas foram aprovadas no período."
+            />
+            <ResumoTile
+              label="Ticket médio"
+              icon="etiqueta"
+              cor="#ff375f"
+              value={recorte.ticket != null ? formatCurrency(recorte.ticket) : '—'}
+              sub={recorte.semValor ? `${formatNumber(recorte.semValor)} sem valor` : undefined}
+              delta={recorte.ticket != null && comValorAntes ? variacao(recorte.ticket, (receitaAntes ?? 0) / comValorAntes) : null}
+              grafico={<MiniBarras valores={recorte.serie.map((ponto) => (ponto.vendas ? ponto.receita / ponto.vendas : 0))} cor="#ff375f" />}
+              loading={carregando}
+              hint="Quanto cada venda rende, em média."
+            />
+            <ResumoTile
+              label="Canceladas"
+              icon="cancelado"
+              cor="#8e8e93"
+              value={formatNumber(recorte.canceladas)}
+              sub={soCanceladas ? 'mostrando só elas' : 'toque para ver quais'}
+              delta={null}
+              ativo={soCanceladas}
+              onClick={() => filtrar(() => setSoCanceladas(!soCanceladas))}
+              loading={carregando}
+              hint="Vendas do período que foram canceladas ou reembolsadas."
+            />
+            <ResumoTile
+              label="Quase compraram"
+              icon="cartback"
+              cor="#ff9500"
+              value={quase != null ? formatNumber(quase) : '—'}
+              sub="chamar em Recuperar"
+              delta={null}
+              to="/recuperacao"
+              loading={recuperacaoQuery.isLoading}
+              hint="Pix sem pagar e carrinhos abandonados em aberto, de qualquer período. Abre Recuperar."
+            />
           </section>
 
-          {!withValue.length && purchases.length > 0 && (
-            <section className="surface-card border-amber-500/20 p-4 text-sm text-amber-200/90">
-              Nenhuma venda tem valor registrado ainda, então a receita fica em branco. Assim
-              que o n8n passar o valor de cada venda (ou você preencher manualmente), o ticket
-              médio e a receita por campanha aparecem aqui automaticamente.
-            </section>
+          {!carregando && (
+            <div className="wg">
+              <Ranking titulo="Cursos" campo="curso" vendas={recorte.porCurso} ativo={curso} cor="linear-gradient(90deg, #ff9500, #ffc933)" onAtivo={(nome) => filtrar(() => setCurso(nome))} />
+              <Ranking titulo="De onde vieram" campo="campanha" vendas={recorte.porCampanha} ativo={campanha} cor="linear-gradient(90deg, #2a7fff, #64d2ff)" onAtivo={(nome) => filtrar(() => setCampanha(nome))} />
+            </div>
           )}
 
-          <SalesRhythm purchases={purchases} />
+          <section className="wg-card ct-lista" aria-label="Lista de vendas">
+            <div className="ct-topo">
+              <label className="ct-busca">
+                <i className="fa-solid fa-magnifying-glass" aria-hidden />
+                <input type="search" value={busca} placeholder="Nome, e-mail, curso ou campanha" aria-label="Buscar venda" onChange={(evento) => filtrar(() => setBusca(evento.target.value))} />
+              </label>
+              <Popover rotulo="Ordenar e baixar" className="pc-cal" botao={<i className="fa-solid fa-sliders" aria-hidden />}>
+                {(fechar) => {
+                  const fazer = (acao: () => void) => () => {
+                    acao()
+                    fechar()
+                  }
+                  return (
+                    <>
+                      <div className="pop-grupo">
+                        {ORDENS.map((item) => (
+                          <PopoverItem key={item.id} ativo={ordem === item.id} onClick={fazer(() => filtrar(() => setOrdem(item.id)))}>
+                            {item.rotulo}
+                          </PopoverItem>
+                        ))}
+                      </div>
+                      <div className="pop-grupo">
+                        {admin && (
+                          <PopoverItem onClick={fazer(() => navigate('/registros?avancado=1&ver=compras'))}>
+                            <i className="fa-solid fa-chart-line" aria-hidden /> Modo avançado
+                          </PopoverItem>
+                        )}
+                        <PopoverItem disabled={!lista.length} onClick={fazer(exportar)}>
+                          <i className="fa-solid fa-download" aria-hidden /> Baixar planilha
+                        </PopoverItem>
+                      </div>
+                    </>
+                  )
+                }}
+              </Popover>
+            </div>
 
-          {latestSales.length > 0 && (
-            <section className="surface-card p-4">
-              <p className="section-label">Acabou de vender</p>
-              <h3 className="section-title mt-1 mb-3">Últimas 3 vendas</h3>
-              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                {latestSales.map((purchase, index) => (
-                  <button
-                    key={purchase.id || `${purchase.email}-${index}`}
-                    type="button"
-                    onClick={() => setSelected(purchase)}
-                    title="Ver os dados da venda"
-                    className="cursor-pointer rounded-lg border border-amber-400/40 bg-amber-400/5 p-3 text-left transition-colors hover:border-amber-400/80 hover:bg-amber-400/10"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs text-zinc-500">{timeAgo(purchase.createdAt)}</span>
-                      {isCanceled(purchase) && (
-                        <span className="rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs text-red-300">
-                          Cancelado
-                        </span>
-                      )}
-                    </div>
-                    <p data-sensivel className="mt-1 truncate text-sm font-semibold text-zinc-100">{purchase.nome || '—'}</p>
-                    <p className="truncate text-xs text-zinc-400">{purchase.curso || '—'}</p>
-                    <div className="mt-2 flex items-end justify-between gap-2">
-                      <span className="truncate text-xs text-zinc-500">{groupKey(purchase, 'campanha')}</span>
-                      <span className="shrink-0 text-base font-semibold text-amber-200">
-                        {typeof purchase.valor === 'number' ? formatCurrency(purchase.valor) : '—'}
-                      </span>
-                    </div>
-                  </button>
+            <p className="ct-conta" aria-live="polite">
+              {carregando ? 'Carregando…' : resumoDaLista}
+              {filtrando && (
+                <button type="button" className="ini-link" onClick={limpar}>
+                  Limpar
+                </button>
+              )}
+            </p>
+
+            {carregando ? (
+              <div className="ct-skel" aria-hidden>
+                {Array.from({ length: 7 }, (_, i) => (
+                  <span key={i} className="skeleton" />
                 ))}
               </div>
-            </section>
-          )}
-
-          <HotmartEventsPanel />
-
-          <section className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <div className="surface-card p-4">
-              <p className="section-label">Por campanha</p>
-              <h3 className="section-title mt-1 mb-3">Vendas por campanha</h3>
-              <GroupList rows={byCampaign} onOpen={(key) => setGroup({ kind: 'campanha', key })} />
-            </div>
-
-            <div className="surface-card p-4">
-              <p className="section-label">Por curso</p>
-              <h3 className="section-title mt-1 mb-3">Vendas por curso</h3>
-              <GroupList rows={byCourse} onOpen={(key) => setGroup({ kind: 'curso', key })} />
-            </div>
+            ) : (
+              <ul className="ct-linhas">
+                {lista.slice(0, visiveis).map(({ id, compra, valida, ts, curso: c, campanha: origem }) => {
+                  const zap = whatsappDe(compra.telefone ?? '')
+                  return (
+                    <ContatoLinha
+                      key={id}
+                      nome={compra.nome ?? ''}
+                      contato={compra.email || compra.telefone || ''}
+                      selo={valida ? null : { texto: 'Cancelada', tom: 'ruim' }}
+                      sub={[c, origem === SEM_NOME ? '' : origem].filter(Boolean).join(' · ')}
+                      lado={<b data-sensivel>{typeof compra.valor === 'number' ? formatCurrency(compra.valor) : '—'}</b>}
+                      ladoSub={ts ? dataRelativa(ts) : compra.data}
+                      whatsapp={zap && `https://wa.me/${zap}`}
+                      onAbrir={() => setAberta(compra)}
+                    />
+                  )
+                })}
+              </ul>
+            )}
+            {!carregando && !lista.length && <p className="wg-vazio">{filtrando ? 'Nenhuma venda com esses filtros.' : 'Nenhuma venda neste período.'}</p>}
+            {lista.length > visiveis && (
+              <button type="button" className="ct-mais" onClick={() => setVisiveis(visiveis + POR_VEZ)}>
+                Mostrar mais
+              </button>
+            )}
           </section>
-
-          <section className="surface-card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div>
-                <p className="section-label">Lista</p>
-                <h3 className="section-title mt-1">Todas as vendas</h3>
-                <p className="mt-1 text-xs text-zinc-500">
-                  {formatNumber(filtered.length)} {filtered.length === 1 ? 'venda' : 'vendas'}
-                  {filteredRevenue > 0 && <> · {formatCurrency(filteredRevenue)}</>}
-                </p>
-              </div>
-              <div className="list-tools">
-                <input
-                  type="text"
-                  placeholder="Buscar por nome, e-mail, curso ou campanha..."
-                  className="filter-select"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                />
-                <FilterToggle compact activeCount={statusFilter === 'todos' ? 0 : 1}>
-                  <select
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
-                    className="filter-select"
-                  >
-                    <option value="todos">Todos os status</option>
-                    <option value="ativo">Somente ativos</option>
-                    <option value="cancelado">Somente cancelados</option>
-                  </select>
-                </FilterToggle>
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportCsv(
-                      'compras.csv',
-                      ['Nome', 'Email', 'Telefone', 'Curso', 'Campanha', 'Data', 'Valor', 'Status'],
-                      filtered.map((purchase) => [
-                        purchase.nome,
-                        purchase.email,
-                        purchase.telefone,
-                        purchase.curso,
-                        purchase.campanha,
-                        purchase.data,
-                        purchase.valor ?? '',
-                        isCanceled(purchase) ? 'Cancelado' : 'Ativo',
-                      ]),
-                    )
-                  }
-                  className="shrink-0 rounded-lg border border-zinc-800 px-3 py-2 text-xs text-zinc-400 hover:border-zinc-700 hover:text-zinc-200"
-                >
-                  <i className="fa-solid fa-download mr-1.5" />
-                  CSV
-                </button>
-              </div>
-            </div>
-
-            <div className="overflow-auto md:max-h-[520px]">
-              <table className="data-table data-table-brief">
-                <thead className="sticky top-0 bg-zinc-950/95 backdrop-blur">
-                  <tr className="border-y border-zinc-800/60 text-xs text-zinc-500">
-                    <th className="font-medium">Nome</th>
-                    <th className="font-medium">Contato</th>
-                    <th className="font-medium">Curso</th>
-                    <th className="font-medium">Campanha</th>
-                    <th className="font-medium">Data</th>
-                    <th className="num font-medium">Valor</th>
-                    <th className="font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filtered.map((purchase, index) => (
-                    <tr
-                      key={purchase.id || `${purchase.email}-${index}`}
-                      onClick={() => setSelected(purchase)}
-                      className="cursor-pointer border-b border-zinc-900/80 transition-colors last:border-0 hover:bg-amber-400/10"
-                    >
-                      <td className="cell-name text-zinc-200" title={purchase.nome} data-label="Nome" data-sensivel>
-                        <button
-                          type="button"
-                          onClick={(event) => {
-                            event.stopPropagation()
-                            setSelected(purchase)
-                          }}
-                          className="max-w-full cursor-pointer truncate text-left font-medium hover:underline"
-                          title="Ver os dados da venda"
-                        >
-                          {purchase.nome || '—'}
-                        </button>
-                      </td>
-                      <td className="cell-more text-zinc-400" title={purchase.email} data-label="Contato">
-                        {purchase.email || purchase.telefone || '—'}
-                      </td>
-                      <td className="cell-brief text-zinc-300" title={purchase.curso} data-label="Curso">
-                        {purchase.curso || '—'}
-                      </td>
-                      <td className="cell-more text-zinc-300" title={purchase.campanha} data-label="Campanha">
-                        {purchase.campanha || '—'}
-                      </td>
-                      <td className="cell-more text-zinc-500" data-label="Data">{purchase.data || '—'}</td>
-                      <td className="cell-key num text-zinc-300" data-label="Valor">
-                        {typeof purchase.valor === 'number' ? formatCurrency(purchase.valor) : '—'}
-                      </td>
-                      <td  data-label="Status" className="cell-brief cell-nolabel">
-                        {isCanceled(purchase) ? (
-                          <span className="inline-flex items-center rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-300">
-                            Cancelado
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-300">
-                            Ativo
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                  {!filtered.length && (
-                    <tr>
-                      <td colSpan={7} className="cell-empty text-center text-zinc-600">
-                        Nenhuma venda encontrada.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </section>
-
-          {/* Venda aberta: se veio de dentro de uma lista, fechar volta para ela. */}
-          {selected ? (
-            <PurchaseModal
-              purchase={selected}
-              purchases={purchases}
-              leads={leadsQuery.data}
-              leadsError={leadsQuery.isError}
-              onClose={() => setSelected(null)}
-              onSelect={setSelected}
-              closeLabel={group ? 'Voltar à lista' : 'Fechar'}
-            />
-          ) : (
-            group && (
-              <GroupSalesModal
-                kind={group.kind}
-                label={group.key}
-                purchases={purchases.filter((purchase) => groupKey(purchase, group.kind) === group.key)}
-                onClose={() => setGroup(null)}
-                onOpenSale={setSelected}
-              />
-            )
-          )}
         </>
+      )}
+
+      {aberta && (
+        <PurchaseModal
+          purchase={aberta}
+          purchases={comprasQuery.data ?? []}
+          leads={leadsQuery.data}
+          leadsError={leadsQuery.isError}
+          onClose={() => setAberta(null)}
+          onSelect={setAberta}
+        />
       )}
     </div>
   )
