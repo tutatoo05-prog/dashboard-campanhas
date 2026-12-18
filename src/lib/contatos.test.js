@@ -69,6 +69,30 @@ test('usuário sem acesso aos registros: os eventos da Hotmart dizem quem está 
   assert.deepEqual(Object.fromEntries(contatos.map((c) => [c.pessoa.email, c.situacao])), { 'a@x.com': 'quente', 'b@x.com': 'aluno' })
 })
 
+test('quem já comprou com outro e-mail e telefone não aparece como quente (nome completo + mesmo produto)', () => {
+  const eventos = eventosComoRegistros([
+    { categoria: 'venda', email: 'lia@hotmart.com', telefone: '11988887777', nome: 'Lia Moraes Prado', produto: 'Essentials', data: '2026-12-11T01:03:00Z' },
+    { categoria: 'pix_boleto', email: 'lia@outro.com', telefone: '11977776666', nome: 'Lia Morães  Prado', produto: 'Essentials', data: '2026-12-11T00:43:00Z' },
+    // Mesmo nome, mas o checkout foi de outro produto: continua quente.
+    { categoria: 'venda', email: 'bia1@x.com', nome: 'Bia Souza', produto: 'Essentials', data: '2026-12-10T12:00:00Z' },
+    { categoria: 'abandono', email: 'bia2@x.com', nome: 'Bia Souza', produto: 'Mentoria', data: '2026-12-14T12:00:00Z' },
+    // Só o primeiro nome igual não basta.
+    { categoria: 'abandono', email: 'ana1@x.com', nome: 'Ana', produto: 'Essentials', data: '2026-12-14T12:00:00Z' },
+    { categoria: 'venda', email: 'ana2@x.com', nome: 'Ana', produto: 'Essentials', data: '2026-12-14T12:00:00Z' },
+  ])
+  const contatos = montarContatos(agruparRegistros(eventos), [], agora)
+  assert.deepEqual(Object.fromEntries(contatos.map((c) => [c.pessoa.email, c.situacao])), {
+    'lia@hotmart.com': 'aluno',
+    'lia@outro.com': 'aluno',
+    'bia1@x.com': 'aluno',
+    'bia2@x.com': 'quente',
+    'ana1@x.com': 'quente',
+    'ana2@x.com': 'aluno',
+  })
+  // Não conta como compra nova: só o selo muda.
+  assert.equal(contatos.find((c) => c.pessoa.email === 'lia@outro.com').comprou, false)
+})
+
 test('paginaDaPessoa: compra vale mais que checkout, que vale mais que cadastro', () => {
   const de = (...linhas) => paginaDaPessoa(agruparRegistros(linhas)[0])
   const p = { email: 'ana@x.com' }

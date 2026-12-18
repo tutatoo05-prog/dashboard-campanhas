@@ -1,7 +1,7 @@
 import type { Lead, LeadNota, Purchase } from '@/types'
 import { acharPessoa, categoriaDe, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
 import { originLabel } from '@/lib/leadOrigins.ts'
-import { chaveEmail as normalizarEmail, chaveTelefone as telefone10 } from './contato.ts'
+import { alunoPorNomeEProduto, anotarCompra, chaveEmail as normalizarEmail, chaveTelefone as telefone10, type CompradoresPorNome } from './contato.ts'
 export { normalizarEmail, telefone10 }
 
 /**
@@ -159,6 +159,10 @@ export function enriquecerLeads(leads: Lead[], purchases: Purchase[], pessoas: R
     }
   }
 
+  // Quem comprou com outro e-mail e outro telefone: nome completo igual E checkout do mesmo produto não é "quente".
+  const compradores: CompradoresPorNome = new Map()
+  for (const compra of purchases) if (compraValida(compra)) anotarCompra(compradores, compra.nome, compra.curso)
+
   // Projetos em que cada pessoa se cadastrou.
   const projetosPorChave = new Map<string, Set<string>>()
   for (const lead of leads) {
@@ -204,7 +208,8 @@ export function enriquecerLeads(leads: Lead[], purchases: Purchase[], pessoas: R
     })
 
     let situacao: SituacaoLead
-    if (comprou) situacao = 'aluno'
+    const produtosDoCheckout = (pessoa?.historico ?? []).filter((p) => p.produto && categoriaDe(p) && categoriaDe(p) !== 'venda').map((p) => p.produto)
+    if (comprou || (checkout && alunoPorNomeEProduto(compradores, lead.nome, produtosDoCheckout))) situacao = 'aluno'
     else if (checkout) situacao = 'quente'
     else if (idadeHoras < 24) situacao = 'novo'
     else if (idadeHoras > 24 * 7) situacao = 'frio'

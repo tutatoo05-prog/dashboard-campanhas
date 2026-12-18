@@ -1,5 +1,6 @@
 import type { LeadRico } from './leadsAnalytics.ts'
 import { acharPessoa, campanhaDe, type RegistroAgrupado } from './mergeRegistros.ts'
+import { alunoPorNomeEProduto, anotarCompra, type CompradoresPorNome } from './contato.ts'
 
 /**
  * Contas da página Contatos: uma linha por PESSOA, juntando o que veio dos registros (todos os projetos e a Hotmart)
@@ -58,6 +59,11 @@ export function paginaDaPessoa(pessoa: Pick<RegistroAgrupado, 'historico'>): str
   return produto === 'Essentials' ? 'Essentials (página não identificada)' : produto
 }
 
+/** Produtos dos checkouts da pessoa (Pix/boleto, carrinho, boleto vencido...), sem as compras. */
+export function produtosDoCheckout(pessoa: Pick<RegistroAgrupado, 'historico'>): string[] {
+  return pessoa.historico.filter((passagem) => passagem.categoria && passagem.categoria !== 'venda' && passagem.produto).map((passagem) => passagem.produto as string)
+}
+
 function ms(iso: string): number {
   const valor = iso ? new Date(iso).getTime() : NaN
   return Number.isFinite(valor) ? valor : 0
@@ -72,13 +78,21 @@ export function montarContatos(pessoas: RegistroAgrupado[], ricos: LeadRico[], a
     if (!atual || rico.ts > atual.ts) ricoDaPessoa.set(pessoa, rico)
   }
 
+  const comprouDe = (pessoa: RegistroAgrupado) => pessoa.status === 'comprou' || Boolean(ricoDaPessoa.get(pessoa)?.comprou)
+  // Mesma pessoa com outro e-mail e outro telefone: nome completo igual ao de quem comprou E checkout do mesmo produto.
+  const compradores: CompradoresPorNome = new Map()
+  for (const pessoa of pessoas) {
+    for (const passagem of pessoa.historico) if (passagem.categoria === 'venda') anotarCompra(compradores, pessoa.nome, passagem.produto)
+  }
+
   return pessoas.map((pessoa, indice) => {
     const rico = ricoDaPessoa.get(pessoa) ?? null
     const ts = ms(pessoa.primeiraEm)
-    const comprou = pessoa.status === 'comprou' || Boolean(rico?.comprou)
+    const comprou = comprouDe(pessoa)
     const checkout = comprou || pessoa.status === 'pagamento_gerado' || pessoa.status === 'abandonou' || Boolean(rico?.checkout)
+    const jaEAluno = comprou || (checkout && alunoPorNomeEProduto(compradores, pessoa.nome, produtosDoCheckout(pessoa)))
     let situacao: SituacaoPessoa = 'cadastro'
-    if (comprou) situacao = 'aluno'
+    if (jaEAluno) situacao = 'aluno'
     else if (checkout) situacao = 'quente'
     else if (ts && agora - ts < DIA) situacao = 'novo'
     const projetos = [...new Set(pessoa.historico.filter((passagem) => passagem.tipo !== 'evento').map(chaveProjeto))]
