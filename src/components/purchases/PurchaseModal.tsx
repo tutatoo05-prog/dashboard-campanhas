@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import type { Lead, Purchase } from '@/types'
 import { formatCurrency } from '@/lib/format.ts'
 import { origemDaVenda, originLabel } from '@/lib/leadOrigins.ts'
@@ -115,7 +116,8 @@ export function PurchaseModal({
     }
   }, [onClose, verPessoa])
 
-  return (
+  // Vai direto no <body>: dentro da lista, um ancestral com filtro/transform prendia o "fixed" e a janela abria no meio da lista.
+  return createPortal(
     <div
       className="dialog-backdrop"
       onMouseDown={(event) => {
@@ -294,6 +296,7 @@ export function PurchaseModal({
       {verPessoa && (
         <PessoaModal nome={purchase.nome} email={purchase.email} telefone={purchase.telefone} closeLabel="Voltar à venda" onClose={() => setVerPessoa(false)} />
       )}
-    </div>
+    </div>,
+    document.body,
   )
 }
