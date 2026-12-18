@@ -6,8 +6,8 @@ import { PessoaDetalhe } from '@/components/contatos/PessoaDetalhe.tsx'
 import { SeletorProjeto } from '@/components/contatos/SeletorProjeto.tsx'
 import { textoDoErro, useContatos } from '@/components/contatos/useContatos.ts'
 import { FiltroRegras } from '@/components/filtros/FiltroRegras.tsx'
-import { LeadDrawer } from '@/components/leads/LeadDrawer.tsx'
-import { CONTATO_ROTULO } from '@/components/leads/RecuperacaoDrawer.tsx'
+import { LeadModal } from '@/components/leads/LeadModal.tsx'
+import { CONTATO_ROTULO } from '@/components/leads/RecuperacaoModal.tsx'
 import { ExportCsvModal } from '@/components/registros/ExportCsvModal.tsx'
 import { ModoAvancado } from '@/components/registros/ModoAvancado.tsx'
 import { Popover, PopoverItem } from '@/components/ui/Popover.tsx'
@@ -233,7 +233,7 @@ export default function LeadsPage() {
       )}
 
       {aberto?.rico && (
-        <LeadDrawer
+        <LeadModal
           key={aberto.id}
           rico={aberto.rico}
           pessoa={aberto.pessoa}

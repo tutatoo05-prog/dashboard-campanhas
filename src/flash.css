@@ -383,24 +383,10 @@ kbd { background: var(--paper); border: 1px solid var(--line); color: var(--ink)
 .action-steps { background: var(--white); border: 1px solid var(--line); color: var(--ink); }
 .action-link { color: #c2570a; font-weight: 800; }
 
-.drawer-backdrop { background: rgba(21, 17, 13, 0.5); backdrop-filter: none; }
-.drawer-panel { background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -8px 0 rgba(21, 17, 13, 0.2); }
-@media (min-width: 768px) { .drawer-panel { border-top: 0; border-left: 1px solid var(--line); box-shadow: -8px 0 0 rgba(21, 17, 13, 0.2); } }
-.drawer-head { border-bottom: 1px solid var(--line); }
-.drawer-title { color: var(--ink); font-family: var(--font-display); font-weight: 700; font-size: 1.7rem; }
-.drawer-close { border: 1px solid var(--line); color: var(--ink); background: var(--white); box-shadow: var(--elev-1); }
-.drawer-close:hover { color: #fff; background: var(--r); border-color: var(--line); }
-.drawer-verdict { background: #f9e2a6; border: 1px solid var(--line); }
-.drawer-verdict-title { color: var(--ink); }
-.drawer-stat { background: var(--white); border: 1px solid var(--line); box-shadow: var(--elev-1); }
-.drawer-stat-label, .drawer-vs { color: var(--muted); font-weight: 700; }
-.drawer-stat-value { color: var(--ink); font-weight: 900; }
-.drawer-vs-good { color: #0b7a4a; } .drawer-vs-bad { color: #b3261e; }
 .funnel-step { background: var(--white); border: 1px solid var(--line); }
 .funnel-bar { background: linear-gradient(90deg, rgba(255, 138, 31, 0.25), rgba(255, 138, 31, 0.6)); }
 .funnel-text { color: var(--ink); font-weight: 700; }
 .funnel-text strong { color: var(--ink); } .funnel-text em { color: var(--muted); }
-.drawer-steps { color: var(--ink); font-weight: 600; }
 
 /* comparar, índices e relatório */
 .compare-period-bar { background: var(--white); border: 1px solid var(--line); }

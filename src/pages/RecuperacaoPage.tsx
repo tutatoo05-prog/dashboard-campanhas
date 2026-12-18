@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ContatoLinha, type Selo } from '@/components/contatos/ContatoLinha.tsx'
 import { FaixaFiltros, type ItemFaixa } from '@/components/contatos/FaixaFiltros.tsx'
-import { CONTATO_ROTULO, MOTIVO_ROTULO, RecuperacaoDrawer, mensagemDeRecuperacao } from '@/components/leads/RecuperacaoDrawer.tsx'
+import { CONTATO_ROTULO, MOTIVO_ROTULO, RecuperacaoModal, mensagemDeRecuperacao } from '@/components/leads/RecuperacaoModal.tsx'
 import { ModoAvancado } from '@/components/registros/ModoAvancado.tsx'
 import { Popover, PopoverItem } from '@/components/ui/Popover.tsx'
 import { Segmentado } from '@/components/ui/Segmentado.tsx'
@@ -321,7 +321,7 @@ export default function RecuperacaoPage() {
         </>
       )}
 
-      {aberto && <RecuperacaoDrawer key={aberto.id} caso={aberto} nota={notas.get(aberto.chave)} onClose={() => setAbertoId(null)} />}
+      {aberto && <RecuperacaoModal key={aberto.id} caso={aberto} nota={notas.get(aberto.chave)} onClose={() => setAbertoId(null)} />}
     </div>
   )
 }

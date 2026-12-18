@@ -115,7 +115,6 @@
 .step-link:hover { background: var(--fill-strong); }
 .step-link i { font-size: 0.65rem; }
 .rich-name { color: var(--ink); }
-.drawer-steps .step-body { margin-top: 0.1rem; }
 
 /* ── Campos das regras ── */
 .plan-select {

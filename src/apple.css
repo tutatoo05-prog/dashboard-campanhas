@@ -238,8 +238,6 @@ input:not([type='checkbox']):not([type='radio']):not([type='range']),
 textarea,
 .filter-bar select,
 .filter-bar input,
-.lv-nota textarea,
-.lv-nota input,
 .auth-screen .auth-input {
   background-color: var(--white);
   color: var(--ink);
@@ -288,8 +286,14 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--o); }
 :root[data-theme='dark'] .seg-btn-active:hover { background: #636366; color: #fff; }
 
 /* Botões: cinza discreto; o principal em laranja. Todos com alvo de clique confortável. */
-.lv-btn, .chip-btn, .mascot-btn, .drawer-close, .lv-close, .fx-close,
-.topbar-icon-btn, .cmdk-trigger, .topbar-menu-btn, .account-tile, .action-check {
+.chip-btn,
+.mascot-btn,
+.fx-close,
+.topbar-icon-btn,
+.cmdk-trigger,
+.topbar-menu-btn,
+.account-tile,
+.action-check {
   border: 0 !important;
   background: var(--fill);
   color: var(--ink) !important;
@@ -298,33 +302,50 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--o); }
   font-weight: 600;
   transition: background 0.2s var(--ease), transform 0.15s var(--ease), color 0.2s var(--ease);
 }
-.lv-btn:hover:not(:disabled), .chip-btn:hover, .mascot-btn:hover, .drawer-close:hover, .lv-close:hover, .fx-close:hover, .topbar-icon-btn:hover, .cmdk-trigger:hover,
-.account-tile:hover:not(:disabled), .action-check:hover {
+.chip-btn:hover,
+.mascot-btn:hover,
+.fx-close:hover,
+.topbar-icon-btn:hover,
+.cmdk-trigger:hover,
+.account-tile:hover:not(:disabled),
+.action-check:hover {
   background: var(--fill-strong);
   color: var(--ink);
   transform: none;
   box-shadow: none;
 }
-.lv-btn:active:not(:disabled), .chip-btn:active, .mascot-btn:active, .topbar-icon-btn:active,
-.btn-gold:active:not(:disabled), .xp-abrir:active { transform: scale(0.97); }
-.lv-btn.pri, .btn-gold, .report-btn, .mascot-btn-primary, .mascot-btn-primary:hover,
-.chip-btn[aria-pressed='true'], .account-tile-active, .action-check[aria-pressed='true'] {
+.chip-btn:active,
+.mascot-btn:active,
+.topbar-icon-btn:active,
+.btn-gold:active:not(:disabled),
+.xp-abrir:active { transform: scale(0.97); }
+.btn-gold,
+.report-btn,
+.mascot-btn-primary,
+.mascot-btn-primary:hover,
+.chip-btn[aria-pressed='true'],
+.account-tile-active,
+.action-check[aria-pressed='true'] {
   background: var(--o);
   color: var(--on-accent) !important;
   border: 0;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
 }
-.btn-gold:hover:not(:disabled), .lv-btn.pri:hover:not(:disabled) { background: color-mix(in srgb, var(--o) 88%, #000); transform: none; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
+.btn-gold:hover:not(:disabled) { background: color-mix(in srgb, var(--o) 88%, #000); transform: none; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12); }
 .topbar-icon-btn { width: 36px; height: 36px; }
 .topbar-user { border: 0; box-shadow: none; font-family: var(--font-display); font-weight: 600; }
 kbd { background: var(--card); border: 1px solid var(--line-strong); border-radius: 5px; font-family: var(--font-text); font-weight: 500; box-shadow: 0 1px 0 var(--line-strong); }
 
 /* Etiquetas e pílulas */
-.lv-pill, .rc-pill { border-width: 0; padding: 2px 9px; font-weight: 600; background: color-mix(in srgb, currentColor 13%, transparent); }
-.lv-chip, .tl-status, .stat-pill, .badge-mock, .badge-meta, .tl-resumo span {
+
+.tl-status,
+.stat-pill,
+.badge-mock,
+.badge-meta,
+.tl-resumo span {
   border: 0; background: var(--fill); font-weight: 600; border-radius: 6px;
 }
-.lv-av, .fx-av { border: 0; background: linear-gradient(145deg, #ffb340, #ff9500); color: #fff; font-family: var(--font-display); font-weight: 600; }
+.fx-av { border: 0; background: linear-gradient(145deg, #ffb340, #ff9500); color: #fff; font-family: var(--font-display); font-weight: 600; }
 
 /* ───── Tabelas ───── */
 table thead tr { border-bottom: 1px solid var(--line) !important; }
@@ -408,7 +429,8 @@ table tbody tr { border-bottom-style: solid; border-color: var(--line); }
 .auth-title { font-family: var(--font-tattoo) !important; font-weight: 400 !important; letter-spacing: 0.01em !important; font-size: 2.4rem; }
 
 /* ───── Janelas, gaveta e paleta de comandos ───── */
-.cmdk-overlay, .drawer-backdrop, .lv-backdrop, .dialog-backdrop {
+.cmdk-overlay,
+.dialog-backdrop {
   background: rgba(0, 0, 0, 0.32);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
@@ -422,15 +444,13 @@ table tbody tr { border-bottom-style: solid; border-color: var(--line); }
 .cmdk-item-active { background: var(--sel); color: var(--ink); }
 .cmdk-item-icon { border: 0; background: var(--fill); border-radius: 8px; }
 .cmdk-input-row { border-bottom: 1px solid var(--line); }
-.drawer-panel, .lv-drawer { border: 0; box-shadow: var(--elev-3); background: var(--card); }
-@media (min-width: 768px) {
-  .drawer-panel { border-left: 1px solid var(--line); box-shadow: var(--elev-3); }
-  .lv-drawer { border-radius: 20px 0 0 20px; }
-}
-.drawer-head { border-bottom: 1px solid var(--line); }
-.drawer-title, .lv-drawer-head h3 { font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; font-size: 1.4rem; }
-.drawer-verdict, .tip-card { background: color-mix(in srgb, var(--y) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--y) 40%, var(--line)); border-radius: 14px; }
-.drawer-stat, .funnel-step, .action-steps, .tl-corpo, .compare-period-bar, .index-track { border-color: var(--line); box-shadow: none; }
+
+.tip-card { background: color-mix(in srgb, var(--y) 16%, var(--card)); border: 1px solid color-mix(in srgb, var(--y) 40%, var(--line)); border-radius: 14px; }
+.funnel-step,
+.action-steps,
+.tl-corpo,
+.compare-period-bar,
+.index-track { border-color: var(--line); box-shadow: none; }
 .mascot-bubble { border: 1px solid var(--line); box-shadow: var(--elev-3); border-radius: 18px; }
 
 /* ───── Registros, linha do tempo e filtro ativo ───── */

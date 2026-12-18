@@ -4,7 +4,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { PageHero } from '@/components/flash/PageHero.tsx'
 import { Typewriter } from '@/components/mascot/Typewriter.tsx'
 import { confirmar } from '@/components/ui/ConfirmDialog.tsx'
+import { EmailQuebravel, Linha } from '@/components/ui/Ficha.tsx'
+import { Janela, Secao } from '@/components/ui/Janela.tsx'
+import { quandoLegivel, telefoneLegivel } from '@/lib/ficha.ts'
 import { formatCurrency } from '@/lib/format.ts'
+import { whatsappDe } from '@/lib/leadsAnalytics.ts'
 import {
   LojaErro,
   cancelarPedido,
@@ -186,28 +190,27 @@ function Pedidos({ onAbrir }: { onAbrir: (n: string) => void }) {
   )
 }
 
-/* ---------- Detalhe do pedido (painel lateral) ---------- */
-function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
-  return <section className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-3.5"><h3 className="section-label mb-2">{titulo}</h3>{children}</section>
-}
-
+/* ---------- Detalhe do pedido ---------- */
 const ETAPAS = ['Pedido criado', 'Pagamento confirmado', 'Separação e embalagem', 'Enviado', 'Entregue']
-function Linha({ p }: { p: PedidoDetalhe }) {
+function Etapas({ p }: { p: PedidoDetalhe }) {
   const idx = ({ pending_payment: 0, paid: 2, preparing: 2, shipped: 3, delivered: 5, cancelled: -1, refunded: -1 } as Record<string, number>)[p.status]
-  if (idx < 0) return <p className="text-sm text-zinc-400">{p.status === 'refunded' ? 'Pedido reembolsado. O estoque voltou.' : 'Pedido cancelado. O estoque voltou.'}</p>
+  if (idx < 0) return <p className="lm-grupo lm-texto">{p.status === 'refunded' ? 'Pedido reembolsado. O estoque voltou.' : 'Pedido cancelado. O estoque voltou.'}</p>
   return (
-    <ol className="space-y-2">
-      {ETAPAS.map((e, i) => (
-        <li key={e} className={`flex items-center gap-3 text-sm ${i > idx ? 'text-zinc-500' : 'text-zinc-100'}`}>
-          <span className={`grid h-5 w-5 place-items-center rounded-full text-[11px] font-bold ${i < idx ? 'bg-emerald-500 text-black' : i === idx ? 'bg-amber-400 text-black' : 'border border-white/20'}`}>{i < idx ? '✓' : i + 1}</span>
-          {e}
+    <ol className="lm-grupo lm-etapas">
+      {ETAPAS.map((etapa, i) => (
+        <li key={etapa} data-estado={i < idx ? 'feita' : i === idx ? 'agora' : 'depois'} aria-current={i === idx ? 'step' : undefined}>
+          <span aria-hidden>{i < idx ? <i className="fa-solid fa-check" /> : i + 1}</span>
+          {etapa}
         </li>
       ))}
     </ol>
   )
 }
 
-function PedidoPainel({ numero, onFechar }: { numero: string; onFechar: () => void }) {
+const TOM_DO_STATUS: Record<PedidoStatus, string> = { pending_payment: 'quente', paid: 'aluno', preparing: 'novo', shipped: 'novo', delivered: 'aluno', cancelled: 'cancelamento', refunded: 'reembolso' }
+const PAGAMENTO_STATUS: Record<string, string> = { approved: 'aprovado', refunded: 'reembolsado', expired: 'expirado' }
+
+function PedidoModal({ numero, onFechar }: { numero: string; onFechar: () => void }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['loja', 'pedido', numero], queryFn: () => fetchPedido(numero) })
   const [codigo, setCodigo] = useState('')
@@ -227,88 +230,152 @@ function PedidoPainel({ numero, onFechar }: { numero: string; onFechar: () => vo
     onError: (e) => setAviso({ tipo: 'erro', texto: e instanceof Error ? e.message : 'Não deu certo.' }),
   })
 
-  useEffect(() => { const f = (e: KeyboardEvent) => e.key === 'Escape' && onFechar(); window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f) }, [onFechar])
-
   const p = q.data
   const podeEnviar = p && (p.status === 'paid' || p.status === 'preparing')
+  const notaMudou = p != null && nota !== null && nota !== p.note
+  const zap = whatsappDe(p?.phone ?? '')
+
+  async function cancelar() {
+    if (!p) return
+    const ok = await confirmar({ titulo: `Cancelar o pedido ${p.number}?`, texto: 'O estoque reservado volta. O cliente poderá fazer outro pedido.', confirmar: 'Cancelar pedido', cancelar: 'Voltar', perigo: true })
+    if (ok) agir.mutate(() => cancelarPedido(p.number))
+  }
+
+  async function reembolsar() {
+    if (!p) return
+    const ok = await confirmar({ titulo: `Reembolsar ${reais(p.total_cents)}?`, texto: 'O valor total volta ao cliente pelo mesmo meio de pagamento (Stripe) e o estoque volta. Não dá para desfazer.', confirmar: 'Reembolsar', perigo: true })
+    if (ok) agir.mutate(() => reembolsarPedido(p.number))
+  }
+
   return (
-    <>
-      <div className="fixed inset-0 z-40 bg-black/50" onClick={onFechar} aria-hidden />
-      <aside className="fixed inset-y-0 right-0 z-50 w-full max-w-[620px] overflow-y-auto border-l-2 border-[var(--line)] bg-[var(--card)] p-5" role="dialog" aria-label={`Pedido ${numero}`}>
-        <div className="mb-4 flex items-start justify-between gap-3">
-          <div><p className="section-label">Pedido</p><h2 className="text-3xl font-semibold">{numero}</h2>{p && <div className="mt-1"><Selo status={p.status} /></div>}</div>
-          <button type="button" className="chip-btn" onClick={onFechar}>✕ Fechar</button>
-        </div>
-        {q.isError && <Erro erro={q.error} onRetry={() => q.refetch()} />}
-        {!p && !q.isError && <p className="text-sm text-zinc-500">Carregando…</p>}
-        {aviso && <p role="status" className={`mb-3 rounded-lg border px-3 py-2 text-sm ${aviso.tipo === 'ok' ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-red-500/40 bg-red-500/10 text-red-300'}`}>{aviso.texto}</p>}
-        {p && (
-          <div className="space-y-3">
-            <Bloco titulo="Acompanhamento"><Linha p={p} /></Bloco>
-
-            {podeEnviar && (
-              <Bloco titulo="Registrar envio">
-                <form className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); agir.mutate(() => enviarPedido(p.number, codigo)) }}>
-                  <input className="min-w-0 flex-1 rounded-lg border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm uppercase" placeholder="Código de rastreio (AA123456789BR)" maxLength={16} value={codigo} onChange={(e) => setCodigo(e.target.value)} aria-label="Código de rastreio" />
-                  <button type="submit" className="btn-gold" disabled={agir.isPending || !codigo.trim()}>{agir.isPending ? 'Enviando…' : 'Marcar como enviado'}</button>
-                </form>
-                <p className="mt-2 text-xs text-zinc-500">O pedido vira “Enviado”, o cliente recebe o e-mail com o botão Rastrear e o link aparece na página dele.</p>
-                {p.status === 'paid' && <button type="button" className="chip-btn mt-2" onClick={() => agir.mutate(() => separarPedido(p.number))}>Marcar “em separação”</button>}
-              </Bloco>
+    <Janela
+      titulo={`Pedido ${numero}`}
+      sub={
+        p && (
+          <>
+            <span className={`lm-selo ${TOM_DO_STATUS[p.status]}`}>{STATUS[p.status].rotulo}</span>
+            {reais(p.total_cents)} · {quandoLegivel(p.created_at)}
+          </>
+        )
+      }
+      naoSalvo={notaMudou || Boolean(codigo.trim())}
+      onClose={onFechar}
+      rodape={
+        p && (
+          <>
+            {p.status === 'pending_payment' ? (
+              <button type="button" className="lm-perigo" disabled={agir.isPending} onClick={() => void cancelar()}>Cancelar pedido</button>
+            ) : podeEnviar ? (
+              <button type="button" className="lm-perigo" disabled={agir.isPending} onClick={() => void reembolsar()}>Reembolsar</button>
+            ) : (
+              <span />
             )}
-
-            {p.shipment?.tracking_code && (
-              <Bloco titulo="Rastreio">
-                <p className="text-sm">Código <b>{p.shipment.tracking_code}</b> · {p.shipment.carrier ?? 'Correios'}{p.shipment.service ? ` ${p.shipment.service}` : ''}</p>
-                <div className="mt-2 flex flex-wrap gap-2">
-                  {p.shipment.tracking_url && <a className="chip-btn" href={p.shipment.tracking_url} target="_blank" rel="noopener noreferrer">Abrir rastreio ↗</a>}
-                  {p.status === 'shipped' && <button type="button" className="chip-btn" onClick={() => agir.mutate(() => entreguePedido(p.number))}>Marcar como entregue</button>}
-                </div>
-              </Bloco>
+            <button type="button" className="lm-salvar" disabled={!notaMudou || agir.isPending} onClick={() => agir.mutate(() => salvarNota(p.number, nota ?? ''))}>Salvar nota</button>
+          </>
+        )
+      }
+    >
+      {q.isError && <Erro erro={q.error} onRetry={() => q.refetch()} />}
+      {!p && !q.isError && <p className="lm-grupo lm-texto">Carregando o pedido...</p>}
+      {aviso && <p role="status" className={`lm-grupo lm-texto ${aviso.tipo === 'ok' ? 'lm-aviso-ok' : 'lm-aviso-erro'}`}>{aviso.texto}</p>}
+      {p && (
+        <>
+          <div className="lm-acoes">
+            {zap && (
+              <a className="lm-acao zap" href={`https://wa.me/${zap}?text=${encodeURIComponent(`Olá! Sobre o pedido ${p.number}…`)}`} target="_blank" rel="noopener noreferrer">
+                <i className="fa-brands fa-whatsapp" aria-hidden /> WhatsApp
+              </a>
             )}
-
-            <Bloco titulo="Itens">
-              <table className="w-full text-sm"><tbody>
-                {p.items.map((i) => <tr key={i.sku}><td className="py-1 pr-2">{i.name}<div className="text-xs text-zinc-500">{i.qty} × {reais(i.unit_price_cents)}{i.cost_cents != null ? ` · custo ${reais(i.cost_cents)}` : ''}</div></td><td className="py-1 text-right tabular-nums">{reais(i.qty * i.unit_price_cents)}</td></tr>)}
-                <tr><td className="pt-2 text-zinc-400">Frete ({String(p.shipping_label ?? '—')})</td><td className="pt-2 text-right tabular-nums">{reais(p.shipping_cents)}</td></tr>
-                <tr><td className="pt-1 font-semibold">Total</td><td className="pt-1 text-right font-semibold tabular-nums">{reais(p.total_cents)}</td></tr>
-              </tbody></table>
-            </Bloco>
-
-            <Bloco titulo="Cliente e entrega">
-              <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-1 text-sm">
-                <dt className="text-zinc-500">Nome</dt><dd>{p.name}</dd>
-                <dt className="text-zinc-500">E-mail</dt><dd className="break-all">{p.email}</dd>
-                <dt className="text-zinc-500">WhatsApp</dt><dd>{p.phone ?? '—'}</dd>
-                <dt className="text-zinc-500">CPF</dt>
-                <dd>{cpf ?? p.cpf_masked}{!cpf && <button type="button" className="chip-btn ml-2 !py-0.5 text-xs" onClick={async () => { const r = await revelarCpf(p.number).catch(() => null); if (r) setCpf(r.cpf) }}>Mostrar (fica no registro)</button>}</dd>
-                <dt className="text-zinc-500">Endereço</dt>
-                <dd>{p.address ? `${p.address.street}, ${p.address.number}${p.address.complement ? ` · ${p.address.complement}` : ''} · ${p.address.district} · ${p.address.city}/${p.address.state} · CEP ${p.address.zip}` : 'Item digital: sem entrega'}</dd>
-              </dl>
-            </Bloco>
-
-            <Bloco titulo="Pagamento">
-              {p.payments.map((x, i) => <p key={i} className="text-sm">{METODO[x.method] ?? x.method} · {x.status === 'approved' ? 'aprovado' : x.status === 'refunded' ? 'reembolsado' : x.status === 'expired' ? 'expirado' : x.status} · {reais(x.amount_cents)}{x.ref ? ` · Stripe ${x.ref}` : ''}</p>)}
-              {p.cost_cents != null && <p className="mt-1 text-xs text-zinc-500">Custo dos itens {reais(p.cost_cents)} · margem dos itens {reais(p.subtotal_cents - p.cost_cents)}</p>}
-            </Bloco>
-
-            <Bloco titulo="Ações">
-              <div className="flex flex-wrap gap-2">
-                <a className="chip-btn" href={`https://wa.me/55${(p.phone ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(`Olá! Sobre o pedido ${p.number}…`)}`} target="_blank" rel="noopener noreferrer">WhatsApp ↗</a>
-                <a className="chip-btn" href={p.order_url} target="_blank" rel="noopener noreferrer">Ver como o cliente ↗</a>
-                {p.status === 'pending_payment' && <button type="button" className="btn-danger" onClick={async () => { if (await confirmar({ titulo: `Cancelar o pedido ${p.number}?`, texto: 'O estoque reservado volta. O cliente poderá fazer outro pedido.', confirmar: 'Cancelar pedido', perigo: true })) agir.mutate(() => cancelarPedido(p.number)) }}>Cancelar pedido</button>}
-                {(p.status === 'paid' || p.status === 'preparing') && <button type="button" className="btn-danger" onClick={async () => { if (await confirmar({ titulo: `Reembolsar ${reais(p.total_cents)}?`, texto: 'O valor total volta ao cliente pelo mesmo meio de pagamento (Stripe) e o estoque volta. Não dá para desfazer.', confirmar: 'Reembolsar', perigo: true })) agir.mutate(() => reembolsarPedido(p.number)) }}>Reembolsar</button>}
-              </div>
-            </Bloco>
-
-            <Bloco titulo="Nota interna">
-              <textarea className="w-full rounded-lg border border-[var(--line)] bg-[var(--card)] px-3 py-2 text-sm" rows={2} maxLength={500} placeholder="Só a equipe vê" value={nota ?? p.note} onChange={(e) => setNota(e.target.value)} aria-label="Nota interna" />
-              {nota !== null && nota !== p.note && <button type="button" className="chip-btn mt-2" onClick={() => agir.mutate(() => salvarNota(p.number, nota))}>Salvar nota</button>}
-            </Bloco>
+            <a className="lm-acao" href={p.order_url} target="_blank" rel="noopener noreferrer">
+              <i className="fa-regular fa-eye" aria-hidden /> Ver como o cliente
+            </a>
           </div>
-        )}
-      </aside>
-    </>
+
+          {podeEnviar && (
+            <Secao titulo="Registrar envio">
+              <form className="lm-envio" onSubmit={(e) => { e.preventDefault(); agir.mutate(() => enviarPedido(p.number, codigo)) }}>
+                <div className="lm-grupo lm-nota">
+                  <input className="uppercase" placeholder="Código de rastreio" maxLength={16} value={codigo} onChange={(e) => setCodigo(e.target.value)} aria-label="Código de rastreio" />
+                </div>
+                <button type="submit" className="lm-salvar" disabled={agir.isPending || !codigo.trim()}>{agir.isPending ? 'Enviando...' : 'Marcar como enviado'}</button>
+              </form>
+              <p className="lm-dica">O cliente recebe o e-mail com o botão Rastrear e o link aparece na página dele.</p>
+              {p.status === 'paid' && <button type="button" className="lm-acao lm-acao-solta" disabled={agir.isPending} onClick={() => agir.mutate(() => separarPedido(p.number))}>Marcar em separação</button>}
+            </Secao>
+          )}
+
+          {p.shipment?.tracking_code && (
+            <Secao titulo="Rastreio">
+              <dl className="lm-grupo">
+                <Linha rotulo="Código" copiar={p.shipment.tracking_code}>{p.shipment.tracking_code}</Linha>
+                <Linha rotulo="Envio">{[p.shipment.carrier ?? 'Correios', p.shipment.service].filter(Boolean).join(' ')}</Linha>
+              </dl>
+              {(p.shipment.tracking_url || p.status === 'shipped') && (
+                <div className="lm-acoes lm-acoes-abaixo">
+                  {p.shipment.tracking_url && <a className="lm-acao" href={p.shipment.tracking_url} target="_blank" rel="noopener noreferrer">Abrir rastreio</a>}
+                  {p.status === 'shipped' && <button type="button" className="lm-acao" disabled={agir.isPending} onClick={() => agir.mutate(() => entreguePedido(p.number))}>Marcar como entregue</button>}
+                </div>
+              )}
+            </Secao>
+          )}
+
+          <div className="lm-colunas">
+            <div className="lm-coluna">
+              <Secao titulo="Itens">
+                <dl className="lm-grupo lm-itens">
+                  {p.items.map((i) => (
+                    <Linha key={i.sku} rotulo={i.name} apoio={`${i.qty} × ${reais(i.unit_price_cents)}${i.cost_cents != null ? ` · custo ${reais(i.cost_cents)}` : ''}`}>
+                      {reais(i.qty * i.unit_price_cents)}
+                    </Linha>
+                  ))}
+                  <Linha rotulo="Frete" apoio={p.shipping_label ?? undefined}>{reais(p.shipping_cents)}</Linha>
+                  <Linha rotulo="Total"><b>{reais(p.total_cents)}</b></Linha>
+                </dl>
+              </Secao>
+
+              <Secao titulo="Cliente e entrega">
+                <dl className="lm-grupo">
+                  <Linha rotulo="Nome" sensivel>{p.name}</Linha>
+                  <Linha rotulo="WhatsApp" copiar={p.phone ?? undefined} sensivel>{p.phone ? telefoneLegivel(p.phone) : 'Não informado'}</Linha>
+                  <Linha rotulo="E-mail" copiar={p.email} sensivel><EmailQuebravel email={p.email} /></Linha>
+                  <Linha rotulo="CPF" sensivel>
+                    {cpf ?? p.cpf_masked}
+                    {!cpf && <button type="button" className="lm-link" onClick={async () => { const r = await revelarCpf(p.number).catch(() => null); if (r) setCpf(r.cpf) }}>Mostrar</button>}
+                  </Linha>
+                  <Linha rotulo="Endereço" sensivel>
+                    {p.address ? `${p.address.street}, ${p.address.number}${p.address.complement ? `, ${p.address.complement}` : ''}, ${p.address.district}, ${p.address.city}/${p.address.state}, CEP ${p.address.zip}` : 'Item digital, sem entrega'}
+                  </Linha>
+                </dl>
+                {!cpf && <p className="lm-dica">Mostrar o CPF completo fica registrado.</p>}
+              </Secao>
+            </div>
+
+            <div className="lm-coluna">
+              <Secao titulo="Acompanhamento"><Etapas p={p} /></Secao>
+
+              <Secao titulo="Pagamento">
+                <dl className="lm-grupo">
+                  {p.payments.map((x, i) => (
+                    <Linha key={i} rotulo={METODO[x.method] ?? x.method} apoio={x.ref ? `Stripe ${x.ref}` : undefined}>
+                      {reais(x.amount_cents)} · {PAGAMENTO_STATUS[x.status] ?? x.status}
+                    </Linha>
+                  ))}
+                  {!p.payments.length && <Linha rotulo="Pagamento">Nenhum ainda</Linha>}
+                  {p.cost_cents != null && <Linha rotulo="Custo dos itens">{reais(p.cost_cents)}</Linha>}
+                  {p.cost_cents != null && <Linha rotulo="Margem dos itens">{reais(p.subtotal_cents - p.cost_cents)}</Linha>}
+                </dl>
+              </Secao>
+            </div>
+          </div>
+
+          <Secao titulo="Nota interna">
+            <div className="lm-grupo lm-nota">
+              <textarea rows={2} maxLength={500} placeholder="Só a equipe vê" value={nota ?? p.note} onChange={(e) => setNota(e.target.value)} aria-label="Nota interna" />
+            </div>
+          </Secao>
+        </>
+      )}
+    </Janela>
   )
 }
 
@@ -493,7 +560,7 @@ export default function LojaPage() {
       {view === 'financeiro' && <Financeiro />}
       {view === 'atendimento' && <Atendimento />}
       {view === 'conexao' && <Conexao />}
-      {aberto && <PedidoPainel numero={aberto} onFechar={() => setAberto(null)} />}
+      {aberto && <PedidoModal numero={aberto} onFechar={() => setAberto(null)} />}
     </div>
   )
 }

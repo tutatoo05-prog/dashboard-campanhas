@@ -26,7 +26,7 @@ import {
 import { pushRecentAccount, sortAccountsByRecent } from '@/lib/recentAccounts.ts'
 import { formatCurrency, formatDecimal, formatNumber } from '@/lib/format.ts'
 import { getDisplayName, getGreeting } from '@/lib/userDisplay.ts'
-import { CampaignDetail } from '@/components/campaign/CampaignDrawer.tsx'
+import { CampaignDetail } from '@/components/campaign/CampaignModal.tsx'
 import { Gaveta } from '@/components/ui/Gaveta.tsx'
 import { Popover, PopoverItem } from '@/components/ui/Popover.tsx'
 import { SeletorConta, SeletorPeriodo } from '@/components/dashboard/PainelControles.tsx'
