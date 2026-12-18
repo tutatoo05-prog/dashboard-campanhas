@@ -1,6 +1,6 @@
 import type { Lead, LeadNota, Purchase } from '@/types'
-import { acharPessoa, categoriaDe, type RegistroAgrupado } from '@/lib/mergeRegistros.ts'
-import { originLabel } from '@/lib/leadOrigins.ts'
+import { acharPessoa, categoriaDe, type RegistroAgrupado } from './mergeRegistros.ts'
+import { originLabel } from './leadOrigins.ts'
 import { alunoPorNomeEProduto, anotarCompra, chaveEmail as normalizarEmail, chaveTelefone as telefone10, type CompradoresPorNome } from './contato.ts'
 export { normalizarEmail, telefone10 }
 
@@ -121,9 +121,33 @@ function temRespostas(respostas: Lead['respostas']): boolean {
   return !!respostas && Object.values(respostas).some((v) => String(v ?? '').trim() !== '')
 }
 
-/** Interesse de 0 a 100: sinal de compra pesa mais; depois cadastro recente, contato completo e formulário respondido. */
+const semAcento = (valor: unknown) => String(valor ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
+
+/** Anúncio pago de verdade: no orgânico, campanha e criativo também vêm preenchidos (com "Orgânico"). */
+export function veioDeAnuncio(lead: Pick<Lead, 'ad_id' | 'veio_de' | 'midia' | 'campanha' | 'criativo'>): boolean {
+  const [fonte, midia, campanha, criativo] = [lead.veio_de, lead.midia, lead.campanha, lead.criativo].map(semAcento)
+  if ([fonte, midia, campanha].includes('organico')) return false
+  if (lead.ad_id || ['meta', 'fb', 'facebook'].includes(fonte) || ['paid', 'paid_social'].includes(midia)) return true
+  // Cadastro antigo sem a fonte gravada: vale a campanha ou o criativo.
+  return !fonte && !midia && !!(campanha || (criativo && criativo !== 'organico'))
+}
+
+/** Última vez que a pessoa mostrou interesse: cadastro, carrinho, Pix/boleto ou compra (parcela, atraso e reembolso não contam). */
+export function ultimoInteresse(ts: number, historico: RegistroAgrupado['historico'], agora: number): number {
+  let ultimo = ts
+  for (const p of historico) {
+    const categoria = categoriaDe(p)
+    const conta = p.tipo === 'lead' || categoria === 'abandono' || categoria === 'pix_boleto' || (categoria === 'venda' && !(Number(p.recorrencia) > 1))
+    const t = conta && p.data ? new Date(p.data).getTime() : NaN
+    if (t > ultimo && t <= agora) ultimo = t
+  }
+  return ultimo
+}
+
+/** Interesse de 0 a 100: sinal de compra pesa mais; depois ação recente, contato completo e formulário respondido. */
 export function calcularScore(entrada: {
-  idadeHoras: number
+  /** Horas desde a última ação de interesse (ver ultimoInteresse). */
+  horasDesdeAcao: number
   checkout: boolean
   temTelefone: boolean
   temEmail: boolean
@@ -132,7 +156,7 @@ export function calcularScore(entrada: {
   inscritoEm: number
 }): number {
   let pontos = 0
-  const h = entrada.idadeHoras
+  const h = entrada.horasDesdeAcao
   if (h < 24) pontos += 30
   else if (h < 72) pontos += 22
   else if (h < 168) pontos += 12
@@ -197,13 +221,15 @@ export function enriquecerLeads(leads: Lead[], purchases: Purchase[], pessoas: R
     const inscritoEm = Math.max(1, ...chaves.map((c) => projetosPorChave.get(c)?.size ?? 1))
     const idadeHoras = ts ? (agora - ts) / 3_600_000 : Infinity
 
+    const ultimaAcao = ultimoInteresse(ts, pessoa?.historico ?? [], agora)
+
     const score = calcularScore({
-      idadeHoras,
+      horasDesdeAcao: ultimaAcao ? (agora - ultimaAcao) / 3_600_000 : Infinity,
       checkout,
       temTelefone: !!tel,
       temEmail: !!email,
       respondeu: temRespostas(lead.respostas),
-      veioDeAnuncio: !!(lead.criativo || lead.ad_id || lead.campanha),
+      veioDeAnuncio: veioDeAnuncio(lead),
       inscritoEm,
     })
 
