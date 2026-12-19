@@ -4,6 +4,7 @@ import { readRequestBody } from '../readBody.js'
 import * as integracoesPadrao from './integracoes.js'
 import { htmlBoasVindasComLink } from './motor.js'
 import { ASSUNTO_NOVO_LINK, mascararEmail } from './novoLink.js'
+import { urlPedirLink } from './tokenNovoLink.js'
 import { emailValido, telefoneWhatsapp, whatsappValido } from './regras.js'
 import { v2Configurado } from './telwayV2.js'
 import { sendJsonSemCache as enviarJson } from '../http.js'
@@ -37,29 +38,43 @@ const minutos = (valor, padrao) => (Number(valor) > 0 ? Number(valor) : padrao)
 
 // ── textos ───────────────────────────────────────────────────────────────────────────────────────────────
 
-export function textoPergunta(nome) {
-  return `Oi, ${nome}! 👋 Aqui é da Tuzinho Academy.\n\nVocê conseguiu criar sua senha e entrar na plataforma?\n\nResponda com um número:\n1️⃣ Sim, consegui\n2️⃣ Não consegui\n\nSe responder 2, mandamos um novo link para o seu e-mail.`
+/** `link`: página em que a própria pessoa pede outro link (o link de senha só vai por e-mail, nunca por aqui). */
+export function textoPergunta(nome, link) {
+  return `Oi, ${nome}! 👋 Aqui é da Tuzinho Academy.\n\nVocê conseguiu criar sua senha e entrar na plataforma?\n\nResponda com um número:\n1️⃣ Sim, consegui\n2️⃣ Não consegui\n\nSe responder 2, mandamos um novo link para o seu e-mail. Se preferir, peça você mesmo quando quiser:\n${link}`
 }
 export const TEXTO_CONFIRMADO = '🎉 Que ótimo! Seu acesso está funcionando. Bons estudos na Tuzinho Academy! Se precisar de algo, é só chamar por aqui.'
-export const textoNovoLink = (email) =>
-  `Sem problema! 😊 Acabamos de enviar um novo link para o seu e-mail (${mascararEmail(email)}). Olhe também a caixa de spam. Se continuar sem conseguir, responda aqui que nossa equipe te ajuda.`
+export const textoNovoLink = (email, link) =>
+  `Sem problema! 😊 Acabamos de enviar um novo link para o seu e-mail (${mascararEmail(email)}). Olhe também a caixa de spam. O link vale 30 minutos; se vencer, peça outro aqui:\n${link}\n\nSe continuar sem conseguir, responda por aqui que nossa equipe te ajuda.`
 export const TEXTO_EQUIPE_VAI_AJUDAR = 'Entendi. Já avisamos nossa equipe e alguém vai falar com você por aqui para resolver. 🙏'
 
 // ── leitura da resposta ──────────────────────────────────────────────────────────────────────────────────
 
-/** 'sim' | 'nao' | 'outra'. Texto da pessoa é só dado: compara com padrões fixos, nada mais. */
+// "não" sozinho (ou a opção 2), com no máximo uma palavra de conversa junto
+const NAO_CURTO = /^(2 )?(2|(ainda )?(nao|n)( (ainda|mano|amigo|irmao|infelizmente|senhor|senhora))?|nada|nada ainda)$/
+// negação colada (até 2 palavras no meio) em algo que fala de entrar, do link ou do e-mail
+const NAO_ACESSO = /\b(nao|n|nada|nem)( \w+){0,2} (consegu\w*|consig\w*|entrei|entrar|entra|acess\w*|abr\w*|receb\w*|cheg\w*|funcion\w*|log(in|ar|a|uei)|veio|deu( certo\b.*| (pra|para) (entrar|acessar)\b.*)?$)/
+const MAX_NAO = 120
+
+/**
+ * 'sim' | 'nao' | 'outra'. Texto da pessoa é só dado: compara com padrões fixos, nada mais.
+ * "não" no meio de uma dúvida ("ainda não foi esclarecida") NÃO é falta de acesso: só conta quando a resposta é curta e clara.
+ * Na dúvida volta 'outra', que leva o texto para a equipe ler.
+ */
 export function classificarResposta(texto) {
   const bruto = String(texto ?? '')
   const t = bruto
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
   if (!t) return /👍|✅/.test(bruto) ? 'sim' : 'outra'
-  if (/^(2|nao|n)\b/.test(t) || /\bnao\b/.test(t) || /\bnada\b/.test(t)) return 'nao'
-  if (/^(1|sim|s|ok|consegui|consegui sim|sim consegui|deu certo|tudo certo|tudo ok)\b/.test(t) && t.length <= 30) return 'sim'
+  // "não, obrigado, já consegui"
+  const semCortesia = t.replace(/^nao (precisa( mais)?|obrigad[oa]) ?/, '')
+  if (t.length <= 40 && /\b(ja|agora) (consegui|entrei|deu certo)\b/.test(semCortesia) && !/\b(nao|n|mas|porem|so que)\b/.test(semCortesia)) return 'sim'
+  if (NAO_CURTO.test(t) || (t.length <= MAX_NAO && NAO_ACESSO.test(t))) return 'nao'
+  if (/^(1|sim|s|ok|consegui|consegui sim|sim consegui|deu certo|tudo certo|tudo ok)\b/.test(t) && t.length <= 30 && !/\b(nao|n|nada|mas)\b/.test(t)) return 'sim'
   return 'outra'
 }
 
@@ -170,7 +185,7 @@ export function criarVerificacao(env, repo = criarRepoVerificacao(env)) {
   if (modoVerificacao(env) === 'desligado') return null
   return {
     /** Nunca lança: a verificação não pode atrapalhar a liberação do acesso. */
-    async aoProcessar(venda, plano, agora = new Date()) {
+    async aoProcessar(venda, plano, agora = new Date(), { acessoId = null } = {}) {
       try {
         if (venda.evento !== 'PURCHASE_APPROVED' || plano?.tipo !== 'liberar' || !v2Configurado(env)) return
         const email = String(venda.email ?? '').trim().toLowerCase()
@@ -182,6 +197,7 @@ export function criarVerificacao(env, repo = criarRepoVerificacao(env)) {
           nome: venda.primeiroNome || venda.nome,
           telefone: whatsappValido(telefone) ? telefone : '',
           curso: plano.curso,
+          acessoId, // sem ele o link vencido não consegue oferecer um novo envio
           whatsappEm: new Date(agora.getTime() + minutos(env.VERIFICACAO_WHATSAPP_MIN, WHATSAPP_APOS_MIN_PADRAO) * 60_000),
           emailEm: new Date(agora.getTime() + minutos(env.VERIFICACAO_EMAIL_MIN, EMAIL_APOS_MIN_PADRAO) * 60_000),
         })
@@ -216,7 +232,7 @@ export async function rodarVerificacoes(env, { repo = criarRepoVerificacao(env),
       continue
     }
     try {
-      await integ.enviarWhatsapp(env, { conta: 'aluno', numero: item.telefone, texto: textoPergunta(item.nome || 'tudo bem') })
+      await integ.enviarWhatsapp(env, { conta: 'aluno', numero: item.telefone, texto: textoPergunta(item.nome || 'tudo bem', urlPedirLink(env, item.acesso_id)) })
       await repo.marcar(item.id, { whatsapp_enviado_em: agora() })
       r.whatsapp += 1
     } catch (erro) {
@@ -299,6 +315,7 @@ export async function tratarResposta(env, { numero, texto }, { repo = criarRepoV
       console.error('[verificacao] resposta não enviada:', erro.message || erro)
     }
   }
+  const disse = `Disse: "${trechoSeguro(texto)}"`
   const quem = `${item.nome || '(sem nome)'} · ${item.email}`
 
   if (classe === 'sim') {
@@ -312,7 +329,7 @@ export async function tratarResposta(env, { numero, texto }, { repo = criarRepoV
       // já recebeu link novo e ainda não conseguiu: precisa de gente
       await repo.marcar(item.id, base)
       await responder(TEXTO_EQUIPE_VAI_AJUDAR)
-      await avisar(`🔴 Aluno continua sem acesso\n\n👤 ${quem}\n📱 ${item.telefone}\n\nJá recebeu link novo e respondeu que não conseguiu. Fale com ele.`)
+      await avisar(`🔴 Aluno continua sem acesso\n\n👤 ${quem}\n📱 ${item.telefone}\n\n${disse}\n\nJá tinha avisado antes que não conseguiu. Fale com ele.`)
       return 'sem_acesso'
     }
     let enviou = false
@@ -323,13 +340,13 @@ export async function tratarResposta(env, { numero, texto }, { repo = criarRepoV
       console.error('[verificacao] novo link não enviado:', erro.message || erro)
     }
     await repo.marcar(item.id, { ...base, estado: 'sem_acesso', ...(enviou ? { email_enviado_em: agora(), email_erro: null } : {}) })
-    await responder(enviou ? textoNovoLink(item.email) : TEXTO_EQUIPE_VAI_AJUDAR)
-    await avisar(`🟠 Aluno não conseguiu acessar\n\n👤 ${quem}\n📱 ${item.telefone}\n\n${enviou ? 'Mandei um novo link por e-mail.' : 'Não consegui mandar o novo link: reenvie em Registros.'}`)
+    await responder(enviou ? textoNovoLink(item.email, urlPedirLink(env, item.acesso_id)) : TEXTO_EQUIPE_VAI_AJUDAR)
+    await avisar(`🟠 Aluno não conseguiu acessar\n\n👤 ${quem}\n📱 ${item.telefone}\n\n${disse}\n\n${enviou ? 'Mandei um novo link por e-mail.' : 'Não consegui mandar o novo link: reenvie em Registros.'}`)
     return 'novo_link'
   }
 
   await repo.marcar(item.id, { ...base, ...(item.estado === 'aguardando' ? { estado: 'respondeu' } : {}) })
-  await avisar(`💬 Aluno respondeu à verificação de acesso\n\n👤 ${quem}\n📱 ${item.telefone}\n\nDisse: "${trechoSeguro(texto)}"\n\nResponda por aqui.`)
+  await avisar(`💬 Aluno respondeu à verificação de acesso\n\n👤 ${quem}\n📱 ${item.telefone}\n\n${disse}\n\nFale com ele pelo WhatsApp.`)
   return 'respondeu'
 }
 

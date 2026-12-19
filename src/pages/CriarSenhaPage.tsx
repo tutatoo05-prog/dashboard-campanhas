@@ -119,7 +119,9 @@ export default function CriarSenhaPage() {
                   </button>
                 </>
               ) : (
-                <p className="text-sm text-zinc-300">Na tela de entrada da plataforma, use “Esqueci minha senha” para receber um novo link.</p>
+                <a href="/novo-link" className="btn-gold w-full">
+                  <i className="fa-solid fa-paper-plane" /> Receber um novo link
+                </a>
               )}
             </div>
           )}
@@ -135,7 +137,11 @@ export default function CriarSenhaPage() {
 
           {tela.tipo === 'invalido' && (
             <div className={`${aviso} border-red-500/25 bg-red-500/8 text-red-300`}>
-              Este link está incompleto ou não é válido. Abra o botão direto pelo e-mail de boas-vindas ou, na tela de entrada da plataforma, use “Esqueci minha senha”.
+              Este link está incompleto ou não é válido. Abra o botão direto pelo e-mail de boas-vindas ou{' '}
+              <a href="/novo-link" className="underline">
+                peça um novo link
+              </a>
+              .
             </div>
           )}
 

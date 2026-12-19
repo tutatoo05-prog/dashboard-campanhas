@@ -378,7 +378,7 @@ export async function processarEvento(motor, evento) {
     // E-mails de sequência (carrinho, Pix/boleto, onboarding): fora dos passos de propósito, para nunca atrapalhar o acesso.
     if (!simulado && motor.sequencias) await motor.sequencias.aoProcessar(venda, plano, motor.agora())
     // Verificação de acesso (WhatsApp 10 min depois + e-mail de link novo): também fora dos passos, pelo mesmo motivo.
-    if (!simulado && motor.verificacao) await motor.verificacao.aoProcessar(venda, plano, motor.agora())
+    if (!simulado && motor.verificacao) await motor.verificacao.aoProcessar(venda, plano, motor.agora(), { acessoId: passos.registrar_acesso?.acessoId })
     return { estado: 'ok' }
   } catch (erro) {
     // Falha inesperada (banco fora do ar, bug): volta para a fila com espera, sem perder o evento.

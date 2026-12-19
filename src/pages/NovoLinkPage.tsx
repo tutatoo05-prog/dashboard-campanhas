@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { pedirNovoLink } from '@/services/novoLinkService.ts'
+import { pedirNovoLink, pedirNovoLinkPorEmail } from '@/services/novoLinkService.ts'
 import { AuthBackdrop } from '@/components/auth/AuthBackdrop.tsx'
 import { Tatu } from '@/components/mascot/Tatu.tsx'
 
 /**
- * Página pública do botão "Receber outro link" do e-mail de boas-vindas. O pedido só é feito no CLIQUE (nunca ao abrir a
+ * Página pública para o aluno pedir outro link de criar senha: com o código pessoal (WhatsApp) é um clique; sem código, pergunta
+ * o e-mail da compra. O link só vai para esse e-mail, nunca aparece na tela. O pedido só é feito no CLIQUE (nunca ao abrir a
  * página), para programas de leitura de e-mail que "visitam" os links não dispararem o envio sozinhos.
  */
 export default function NovoLinkPage() {
@@ -14,6 +15,8 @@ export default function NovoLinkPage() {
   const [carregando, setCarregando] = useState(false)
   const [erro, setErro] = useState('')
   const [enviadoPara, setEnviadoPara] = useState('')
+  const [email, setEmail] = useState('')
+  const [mensagem, setMensagem] = useState('')
 
   useEffect(() => {
     document.title = 'Novo link — Tuzinho Academy'
@@ -25,6 +28,20 @@ export default function NovoLinkPage() {
     try {
       const resposta = await pedirNovoLink(token)
       setEnviadoPara(resposta.email)
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : 'Não conseguimos enviar agora. Tente de novo em alguns minutos.')
+    } finally {
+      setCarregando(false)
+    }
+  }
+
+  async function enviarPorEmail(evento: FormEvent) {
+    evento.preventDefault()
+    setErro('')
+    setCarregando(true)
+    try {
+      const resposta = await pedirNovoLinkPorEmail(email)
+      setMensagem(resposta.mensagem)
     } catch (e) {
       setErro(e instanceof Error ? e.message : 'Não conseguimos enviar agora. Tente de novo em alguns minutos.')
     } finally {
@@ -44,10 +61,34 @@ export default function NovoLinkPage() {
         </div>
 
         <div className="auth-enter surface-card p-6 sm:p-8">
-          {!token ? (
-            <div className="rounded-lg border border-red-500/25 bg-red-500/8 px-4 py-3 text-sm text-red-300">
-              Este link está incompleto. Abra o botão direto pelo e-mail de boas-vindas ou use “Esqueci minha senha” na tela de entrada da plataforma.
+          {!token && mensagem ? (
+            <div className="space-y-4">
+              <div className="rounded-lg border border-green-500/25 bg-green-500/8 px-4 py-3 text-sm text-green-300" role="status">
+                {mensagem}
+              </div>
+              <p className="text-xs text-zinc-500">O link vale 30 minutos e só abre uma vez. Não chegou em alguns minutos? Confira se este é o e-mail usado na compra.</p>
+              <button type="button" className="text-sm text-zinc-300 underline" onClick={() => setMensagem('')}>
+                Tentar com outro e-mail
+              </button>
             </div>
+          ) : !token ? (
+            <form className="space-y-4" onSubmit={(e) => void enviarPorEmail(e)}>
+              <p className="text-sm text-zinc-300">Digite o e-mail que você usou na compra. Enviamos para ele um novo link para criar a sua senha.</p>
+              {erro && (
+                <div className="rounded-lg border border-red-500/25 bg-red-500/8 px-4 py-3 text-sm text-red-300" role="alert">
+                  {erro}
+                </div>
+              )}
+              <div>
+                <label htmlFor="email-compra" className="mb-1.5 block text-sm text-zinc-400">
+                  E-mail da compra
+                </label>
+                <input id="email-compra" type="email" required maxLength={254} autoComplete="email" inputMode="email" placeholder="seu@email.com" className="auth-input filter-input" value={email} onChange={(e) => setEmail(e.target.value)} />
+              </div>
+              <button type="submit" disabled={carregando} className="btn-gold w-full disabled:opacity-60">
+                <i className={carregando ? 'fa-solid fa-spinner fa-spin' : 'fa-solid fa-paper-plane'} /> {carregando ? 'Aguarde...' : 'Enviar um novo link'}
+              </button>
+            </form>
           ) : enviadoPara ? (
             <div className="space-y-4">
               <div className="rounded-lg border border-green-500/25 bg-green-500/8 px-4 py-3 text-sm text-green-300" role="status">
@@ -77,7 +118,13 @@ export default function NovoLinkPage() {
             </div>
           )}
 
-          <p className="mt-6 text-center text-sm">
+          <p className="mt-6 text-center text-sm text-zinc-500">
+            Errou o e-mail na compra?{' '}
+            <a href="https://tuzinho.academy/ajuda/" className="text-zinc-300 underline">
+              Fale com o suporte
+            </a>
+          </p>
+          <p className="mt-3 text-center text-sm">
             <a href="https://tuzinho.academy/login" className="text-zinc-500 hover:text-zinc-300">
               <i className="fa-solid fa-arrow-left mr-1" /> Ir para a plataforma
             </a>

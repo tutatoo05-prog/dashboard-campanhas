@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { criarTokenNovoLink, lerTokenNovoLink, urlNovoLink } from './tokenNovoLink.js'
 import { FOLGA_MS, criarTokenCriarSenha, lerTokenCriarSenha, urlCriarSenha } from './tokenCriarSenha.js'
-import { ASSUNTO_NOVO_LINK, criarLimite, criarServicoCriarSenha, criarServicoNovoLink, mascararEmail } from './novoLink.js'
+import { ASSUNTO_NOVO_LINK, MSG_PEDIDO, criarLimite, criarServicoCriarSenha, criarServicoNovoLink, mascararEmail } from './novoLink.js'
 import { carregarTemplate, renderizar } from './integracoes.js'
 
 const ENV = { ACESSO_MODO: 'ativo', TELWAY_V2_TOKEN: 'token-de-teste', APP_URL: 'https://dash.tuzinho.academy/' }
@@ -88,7 +88,7 @@ function criarServicoDeTeste({ falhar = null, acesso = { id: 42, email: 'ana@exe
       return { messageId: 'm1' }
     },
   }
-  const deps = { integ, buscarAcesso: async (id) => (id === acesso?.id ? acesso : null) }
+  const deps = { integ, buscarAcesso: async (id) => (id === acesso?.id ? acesso : null), buscarPorEmail: async (e) => (e === acesso?.email ? { ...acesso, id: String(acesso.id) } : null), aoEnviar: async (id) => chamadas.push(['aoEnviar', id]) }
   return { chamadas, deps, processar: criarServicoNovoLink() }
 }
 
@@ -135,6 +135,51 @@ test('novo link: o mesmo acesso só pede outro depois de 1 minuto (e no máximo 
   }
   agora += 61_000
   assert.equal((await processar(ENV, { token, ip: '3.3.3.3' }, deps)).status, 429, 'passou de 5 na mesma hora')
+})
+
+test('pedido por e-mail: resposta idêntica com ou sem compra, e o link só sai por e-mail', async () => {
+  const { chamadas, deps, processar } = criarServicoDeTeste()
+  const existe = await processar(ENV, { email: ' Ana@Exemplo.com ', ip: '1.1.1.1' }, deps)
+  const naoExiste = await processar(ENV, { email: 'ninguem@exemplo.com', ip: '1.1.1.2' }, deps)
+  await Promise.all([existe.tarefa, naoExiste.tarefa])
+  assert.deepEqual([existe.status, existe.corpo], [200, { ok: true, mensagem: MSG_PEDIDO }])
+  assert.deepEqual([naoExiste.status, naoExiste.corpo], [existe.status, existe.corpo])
+  const envios = chamadas.filter(([nome]) => nome === 'enviarEmail')
+  assert.equal(envios.length, 1)
+  assert.equal(envios[0][1].para, 'ana@exemplo.com')
+  assert.ok(chamadas.some(([nome]) => nome === 'aoEnviar'), 'cancela o e-mail automático')
+})
+
+test('pedido por e-mail: responde antes de consultar e enviar, e falha não aparece para quem pediu', async () => {
+  const { deps, processar } = criarServicoDeTeste()
+  let soltar
+  const r = await processar(ENV, { email: 'ana@exemplo.com', ip: '1.1.1.1' }, { ...deps, buscarPorEmail: () => new Promise((ok) => { soltar = ok }) })
+  assert.equal(r.status, 200)
+  soltar(null)
+  await r.tarefa
+  const queda = criarServicoDeTeste({ falhar: 'plataforma' })
+  const q = await queda.processar(ENV, { email: 'ana@exemplo.com', ip: '1.1.1.1' }, queda.deps)
+  await q.tarefa
+  assert.deepEqual(q.corpo, r.corpo)
+})
+
+test('pedido por e-mail: divide o limite com o pedido por código, valida o e-mail e barra por rede', async () => {
+  const { chamadas, deps, processar } = criarServicoDeTeste()
+  await processar(ENV, { token: criarTokenNovoLink(ENV, 42), ip: '1.1.1.1' }, deps)
+  const r = await processar(ENV, { email: 'ana@exemplo.com', ip: '1.1.1.1' }, deps)
+  await r.tarefa
+  assert.equal(r.status, 200, 'não revela o limite')
+  assert.equal(chamadas.filter(([nome]) => nome === 'enviarEmail').length, 1)
+  assert.equal((await processar(ENV, { email: 'abc', ip: '1.1.1.1' }, deps)).status, 400)
+  assert.equal((await processar(ENV, { email: { a: 1 }, ip: '1.1.1.1' }, deps)).status, 400)
+  for (let i = 0; i < 6; i += 1) await processar(ENV, { email: 'x@y.com', ip: '1.1.1.1' }, deps)
+  assert.equal((await processar(ENV, { email: 'x@y.com', ip: '1.1.1.1' }, deps)).status, 429)
+})
+
+test('novo link: acesso bloqueado não recebe link', async () => {
+  const { chamadas, deps, processar } = criarServicoDeTeste({ acesso: { id: 42, email: 'ana@exemplo.com', nome: 'Ana', status: 'bloqueado' } })
+  assert.equal((await processar(ENV, { token: criarTokenNovoLink(ENV, 42), ip: '1.1.1.1' }, deps)).status, 409)
+  assert.equal(chamadas.length, 0)
 })
 
 test('novo link: limite por endereço de rede barra quem tenta muitos códigos', async () => {

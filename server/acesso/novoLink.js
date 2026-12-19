@@ -3,11 +3,15 @@ import { readRequestBody } from '../readBody.js'
 import { getClientIp } from '../security.js'
 import * as integracoesPadrao from './integracoes.js'
 import { htmlBoasVindasComLink } from './motor.js'
+import { emailValido } from './regras.js'
 import { criarTokenNovoLink, lerTokenNovoLink, segredoConfigurado } from './tokenNovoLink.js'
 import { FOLGA_MS, lerTokenCriarSenha } from './tokenCriarSenha.js'
 
 /**
- * POST /api/novo-link  { t }  — PÚBLICO (o aluno clica no botão do e-mail, sem login).
+ * POST /api/novo-link — PÚBLICO (o aluno ainda não tem senha, então não há login). Dois jeitos de pedir:
+ *   { t }      código assinado que vai no WhatsApp e na página do link vencido;
+ *   { email }  e-mail da compra digitado. A resposta é SEMPRE a mesma, exista ou não a compra (não revela quem é aluno), e o
+ *              envio roda depois da resposta para o tempo de espera também não revelar.
  * O link de criar senha vale pouco tempo; quem perdeu o prazo pede outro aqui. O link novo vai SÓ por e-mail para o
  * endereço do próprio acesso: nunca volta na resposta. O código `t` (tokenNovoLink.js) não traz dado pessoal.
  */
@@ -37,7 +41,11 @@ export function mascararEmail(email) {
   return `${usuario.slice(0, 1)}${'*'.repeat(Math.max(2, Math.min(6, usuario.length - 1)))}@${dominio}`
 }
 
+export const MSG_PEDIDO = 'Se este e-mail tiver uma compra com acesso ativo, enviamos um novo link para ele. Confira também o spam.'
+const SEM_ACESSO = ['bloqueado', 'bloqueio_pendente']
+
 const MSG_INVALIDO = 'Este link não é válido. Na tela de entrada da plataforma, use “Esqueci minha senha”.'
+const MSG_INATIVO = 'Seu acesso está inativo no momento. Fale com o suporte.'
 
 export function criarServicoNovoLink({ limites = {}, relogio } = {}) {
   const porIp = limites.porIp ?? criarLimite({ max: 10, janelaMs: 15 * 60_000 }, relogio)
@@ -45,16 +53,53 @@ export function criarServicoNovoLink({ limites = {}, relogio } = {}) {
   const porAcessoHora = limites.porAcessoHora ?? criarLimite({ max: 5, janelaMs: 60 * 60_000 }, relogio)
 
   /** Devolve { status, corpo }. `deps` existe para os testes não saírem pela rede nem tocarem no banco. */
-  return async function processar(env, { token, ip }, deps = {}) {
+  return async function processar(env, { token, email, ip }, deps = {}) {
     const integ = deps.integ ?? integracoesPadrao
     const buscarAcesso =
       deps.buscarAcesso ??
-      (async (id) => (await query(env, 'select id, email, nome from acessos where id = $1', [id])).rows[0] ?? null)
+      (async (id) => (await query(env, 'select id, email, nome, status from acessos where id = $1', [id])).rows[0] ?? null)
+
+    const buscarPorEmail =
+      deps.buscarPorEmail ??
+      (async (endereco) =>
+        (
+          await query(
+            env,
+            `select id, email, nome, status from acessos where lower(email) = $1 and status <> all($2)
+              order by (curso = 'Essentials') desc, ultima_liberacao_em desc nulls last limit 1`,
+            [endereco, SEM_ACESSO],
+          )
+        ).rows[0] ?? null)
+    // O e-mail automático da verificação geraria outro link e cancelaria este: quem já pediu o seu não precisa dele.
+    const aoEnviar =
+      deps.aoEnviar ??
+      ((id) => query(env, 'update acesso_verificacoes set email_enviado_em = now() where acesso_id = $1 and email_enviado_em is null', [id]))
+
+    async function enviar(acesso) {
+      const html = await htmlBoasVindasComLink(env, integ, { nome: acesso.nome ?? '', email: acesso.email, acessoId: acesso.id })
+      await integ.enviarEmail(env, { para: acesso.email, nomePara: acesso.nome ?? '', assunto: ASSUNTO_NOVO_LINK, html })
+      try {
+        await aoEnviar(acesso.id)
+      } catch (erro) {
+        console.error('[novo-link] não consegui cancelar o e-mail automático:', String(erro?.message ?? erro).slice(0, 200))
+      }
+    }
 
     if (!integ.v2Configurado(env) || !segredoConfigurado(env)) return { status: 503, corpo: { error: 'Isso não está disponível agora. Tente de novo mais tarde.' } }
 
     const limiteIp = porIp(ip)
     if (!limiteIp.ok) return { status: 429, corpo: { error: `Muitas tentativas. Aguarde ${limiteIp.espera}s e tente de novo.` } }
+
+    if (!token && email !== undefined) {
+      const endereco = String(email).trim().toLowerCase()
+      if (endereco.length > 254 || !emailValido(endereco)) return { status: 400, corpo: { error: 'Digite um e-mail válido.' } }
+      const tarefa = (async () => {
+        const acesso = await buscarPorEmail(endereco)
+        const id = Number(acesso?.id) // o banco devolve bigint como texto; o limite é o mesmo do pedido por código
+        if (acesso?.email && porAcessoCurto(id).ok && porAcessoHora(id).ok) await enviar(acesso)
+      })().catch((erro) => console.error('[novo-link] não consegui enviar:', String(erro?.message ?? erro).slice(0, 200)))
+      return { status: 200, corpo: { ok: true, mensagem: MSG_PEDIDO }, tarefa } // `tarefa` só serve aos testes
+    }
 
     const id = lerTokenNovoLink(env, token)
     if (!id) return { status: 400, corpo: { error: MSG_INVALIDO } }
@@ -68,14 +113,14 @@ export function criarServicoNovoLink({ limites = {}, relogio } = {}) {
 
     const acesso = await buscarAcesso(id)
     if (!acesso?.email) return { status: 400, corpo: { error: MSG_INVALIDO } }
+    if (SEM_ACESSO.includes(acesso.status)) return { status: 409, corpo: { error: MSG_INATIVO } }
 
     try {
-      const html = await htmlBoasVindasComLink(env, integ, { nome: acesso.nome ?? '', email: acesso.email, acessoId: id })
-      await integ.enviarEmail(env, { para: acesso.email, nomePara: acesso.nome ?? '', assunto: ASSUNTO_NOVO_LINK, html })
+      await enviar(acesso)
     } catch (erro) {
       const mensagem = String(erro?.message ?? erro)
       console.error('[novo-link] não consegui enviar:', mensagem.slice(0, 200))
-      if (/respondeu 409/.test(mensagem)) return { status: 409, corpo: { error: 'Seu acesso está inativo no momento. Fale com o suporte.' } }
+      if (/respondeu 409/.test(mensagem)) return { status: 409, corpo: { error: MSG_INATIVO } }
       return { status: 502, corpo: { error: 'Não conseguimos enviar agora. Tente de novo em alguns minutos.' } }
     }
     return { status: 200, corpo: { ok: true, email: mascararEmail(acesso.email) } }
@@ -129,12 +174,12 @@ export async function handleNovoLinkRequest(req, res, env) {
   if (req.method !== 'POST') return responder(405, { error: 'Método não permitido.' })
   let corpo = {}
   try {
-    corpo = JSON.parse((await readRequestBody(req)) || '{}')
+    corpo = JSON.parse((await readRequestBody(req, 4 * 1024)) || '{}')
   } catch {
     return responder(400, { error: 'Pedido inválido.' })
   }
   try {
-    const resposta = await processarPadrao(env, { token: String(corpo?.t ?? ''), ip: getClientIp(req) })
+    const resposta = await processarPadrao(env, { token: String(corpo?.t ?? ''), email: corpo?.email, ip: getClientIp(req) })
     return responder(resposta.status, resposta.corpo)
   } catch (erro) {
     console.error('[novo-link]', erro?.message || erro)

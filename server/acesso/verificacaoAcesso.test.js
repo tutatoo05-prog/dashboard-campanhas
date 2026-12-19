@@ -9,6 +9,8 @@ import {
   rodarVerificacoes,
   tratarResposta,
 } from './verificacaoAcesso.js'
+import { lerTokenCriarSenha } from './tokenCriarSenha.js'
+import { lerTokenNovoLink } from './tokenNovoLink.js'
 
 const ENV = {
   VERIFICACAO_ACESSO_MODO: 'ativo',
@@ -168,6 +170,39 @@ test('classifica as respostas', () => {
   for (const t of ['', 'quem é você?', 'me ajuda', 'qual o preço', '3', 'talvez depois']) assert.equal(classificarResposta(t), 'outra', t)
 })
 
+test('classifica: dúvida com "não" no meio não é falta de acesso', () => {
+  const casos = {
+    outra: [
+      'Oi, tenho uma dúvida que ainda não foi respondida.\n\nAntes de comprar entendi que havia aulas ao vivo. Porém, ao acessar a plataforma, vi que esse plano não oferece isso. Podem me explicar?',
+      'mas ainda não foi esclarecida', 'queria só essa informação, por favor', 'o acesso é só por 1 ano?',
+      '2 dúvidas sobre o curso', 'não entendi se tem feedback', 'já entrei mas não aparece o curso', 'Valeu', 'Boa tarde',
+    ],
+    nao: ['fiz a compra mas n consigo entrar no login', 'n consegui', 'não tô conseguindo', 'sim, mas não consegui entrar', '2 não', 'não ainda', 'não chegou nada', 'não deu certo', 'nao abre', 'nada ainda'],
+    sim: ['Não, obrigado, já consegui', 'já consegui', 'agora deu certo', 'Deu certo 👍🏽👍🏽'],
+  }
+  for (const [classe, textos] of Object.entries(casos)) for (const t of textos) assert.equal(classificarResposta(t), classe, t)
+})
+
+test('grava o número do acesso e a pergunta leva o link pessoal de pedir outro', async () => {
+  const repo = repoFalso()
+  await criarVerificacao(ENV, repo).aoProcessar(venda, { tipo: 'liberar', curso: 'Essentials' }, T0, { acessoId: 42 })
+  assert.equal(repo.linhas[0].acesso_id, 42)
+  const integ = integFalso()
+  await rodarVerificacoes(ENV, { repo, integ, agora: () => apos(11) })
+  const codigo = /\/novo-link\?t=(\S+)/.exec(integ.chamadas.whatsapp[0].texto)[1]
+  assert.equal(lerTokenNovoLink(ENV, codigo), 42)
+  await rodarVerificacoes(ENV, { repo, integ, agora: () => apos(32) })
+  const c = /criar-senha\?c=([\w-]+)/.exec(integ.chamadas.emails[0].html)[1]
+  assert.equal(lerTokenCriarSenha(ENV, c).acessoId, 42, 'o link vencido consegue oferecer novo envio')
+})
+
+test('registro antigo sem número do acesso: a mensagem leva à página que pergunta o e-mail', async () => {
+  const repo = await comAgendamento()
+  const integ = integFalso()
+  await rodarVerificacoes(ENV, { repo, integ, agora: () => apos(11) })
+  assert.match(integ.chamadas.whatsapp[0].texto, /https:\/\/dash\.tuzinho\.academy\/novo-link$/)
+})
+
 test('extrai só mensagem recebida de conversa direta', () => {
   const base = { event: 'messages.upsert', instance: 'iphone-branco', data: { key: { remoteJid: '5527995006807@s.whatsapp.net', fromMe: false }, message: { conversation: '1' } } }
   assert.deepEqual(extrairMensagem(base), { numero: '5527995006807', texto: '1' })
@@ -214,7 +249,7 @@ test('"não" de novo depois do link novo: chama a equipe', async () => {
   const { repo, integ } = await conversa('2')
   const r = await tratarResposta(ENV, { numero: '5527995006807', texto: 'não consegui' }, { repo, integ, agora: () => apos(30) })
   assert.equal(r, 'sem_acesso')
-  assert.match(integ.chamadas.avisos.at(-1), /continua sem acesso/)
+  assert.match(integ.chamadas.avisos.at(-1), /continua sem acesso[\s\S]*Disse: "não consegui"/)
   assert.equal(integ.chamadas.emails.length, 1)
 })
 

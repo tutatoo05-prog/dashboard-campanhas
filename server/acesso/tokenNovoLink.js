@@ -48,3 +48,8 @@ export function urlNovoLink(env, acessoId) {
   if (!token) return null
   return `${String(env.APP_URL || BASE_PADRAO).replace(/\/+$/, '')}/novo-link?t=${token}`
 }
+
+/** Página para a própria pessoa pedir outro link: com o código dela quando dá para assinar; senão, a que pergunta o e-mail da compra. */
+export function urlPedirLink(env, acessoId) {
+  return urlNovoLink(env, acessoId) ?? `${String(env.APP_URL || BASE_PADRAO).replace(/\/+$/, '')}/novo-link`
+}

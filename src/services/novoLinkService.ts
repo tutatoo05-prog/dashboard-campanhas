@@ -10,6 +10,18 @@ export async function pedirNovoLink(token: string): Promise<{ email: string }> {
   return { email: String(data.email ?? '') }
 }
 
+/** Pede o link pelo e-mail da compra. A resposta é a mesma com ou sem compra, para não revelar quem é aluno. */
+export async function pedirNovoLinkPorEmail(email: string): Promise<{ mensagem: string }> {
+  const response = await fetch('/api/novo-link', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email }),
+  })
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(data.error ?? 'Não conseguimos enviar agora. Tente de novo em alguns minutos.')
+  return { mensagem: String(data.mensagem ?? '') }
+}
+
 export type EstadoCriarSenha = { estado: 'ativo'; url: string } | { estado: 'vencido'; t?: string } | { estado: 'invalido' }
 
 /** O que fazer com o botão "Criar minha senha" do e-mail: ir para a criação da senha (link ainda vale) ou avisar que venceu. */
